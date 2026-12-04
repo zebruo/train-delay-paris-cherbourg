@@ -170,7 +170,7 @@ def marquer_ligne_moyenne(ax, valeur, couleur, unite):
         xy=(1, valeur), xycoords=("axes fraction", "data"),
         xytext=(-4, 4), textcoords="offset points",
         fontsize=7, color=couleur, ha="right",
-        bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.8),
+        bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "none", "alpha": 0.8},
     )
 
 
@@ -778,10 +778,10 @@ def generer(nom_periode, maintenant=None):
     # rendu), pas besoin de l'estimer à la main.
     boite_stats = HPacker(
         children=[
-            TextArea(fraction, textprops=dict(fontsize=9, fontweight="bold", color="#c2410c")),
-            TextArea(reste_ligne1, textprops=dict(fontsize=9, fontweight="bold")),
-            TextArea(texte_severe, textprops=dict(fontsize=9, fontweight="bold", color="#dc2626")),
-            TextArea(reste_ligne1_suite, textprops=dict(fontsize=9, fontweight="bold")),
+            TextArea(fraction, textprops={"fontsize": 9, "fontweight": "bold", "color": "#c2410c"}),
+            TextArea(reste_ligne1, textprops={"fontsize": 9, "fontweight": "bold"}),
+            TextArea(texte_severe, textprops={"fontsize": 9, "fontweight": "bold", "color": "#dc2626"}),
+            TextArea(reste_ligne1_suite, textprops={"fontsize": 9, "fontweight": "bold"}),
         ],
         align="baseline", pad=0, sep=0,
     )
