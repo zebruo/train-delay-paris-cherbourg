@@ -216,6 +216,9 @@ def _ligne_prefixee(section, prefixe, defaut=""):
 # donne) — à surveiller si le même souci réapparaît pour ✓ spécifiquement.
 VOYANT_OK, VOYANT_ATTENTION, VOYANT_ECHEC = "✓", "!!", "XX"
 
+# Texte affiché quand le Pi n'a pas été interrogé (alerte SonarQube S1192, 2026-12-04).
+PI_NON_INTERROGE = "(Pi non interrogé)"
+
 # Seuil "attention" pour RAM/disque utilisés — repris tel quel par
 # vps_control.py (bandeau du haut, voyant LED) pour rester cohérent avec
 # les voyants du bilan complet ci-dessous, plutôt que de dupliquer "80" en
@@ -277,7 +280,12 @@ def _service_etat(section):
     )
     nb_erreurs = int(nb_erreurs_brut) if nb_erreurs_brut is not None else None
     texte = f"{etat}{depuis}{ram_texte}, {nb_erreurs if nb_erreurs is not None else '?'} erreur(s)/24h"
-    voyant = VOYANT_OK if actif and nb_erreurs == 0 else (VOYANT_ATTENTION if actif else VOYANT_ECHEC)
+    if not actif:
+        voyant = VOYANT_ECHEC
+    elif nb_erreurs == 0:
+        voyant = VOYANT_OK
+    else:
+        voyant = VOYANT_ATTENTION
     return voyant, texte
 
 
@@ -381,7 +389,7 @@ def _rapport_etat(section, type_rapport):
     affiché ✓ (il commence bien par "Envoyé vers le NAS") — repéré par
     l'utilisateur, 2026-08-20, un rapport quotidien manquant passé inaperçu
     jusqu'à une vérification manuelle."""
-    valeur = _ligne_prefixee(section, type_rapport, "(Pi non interrogé)")
+    valeur = _ligne_prefixee(section, type_rapport, PI_NON_INTERROGE)
     if not valeur.startswith("Envoyé vers le NAS"):
         return VOYANT_ATTENTION, valeur
     match = re.search(r"(\d{2})-(\d{2})-(\d{4})\.pdf", valeur)
@@ -403,7 +411,7 @@ def _rapport_etat(section, type_rapport):
 
 
 def _backup_etat(section):
-    valeur = _ligne(section, 0, "(Pi non interrogé)")
+    valeur = _ligne(section, 0, PI_NON_INTERROGE)
     voyant = VOYANT_OK if valeur.startswith("Sauvegarde envoyée") else VOYANT_ATTENTION
     return voyant, valeur
 
@@ -420,8 +428,8 @@ def _compteurs_etat(section):
     brut = _ligne(section, 0, "")
     try:
         compteurs = json.loads(brut)
-    except (json.JSONDecodeError, ValueError):
-        return VOYANT_ATTENTION, "(Pi non interrogé)" if not brut else "?"
+    except ValueError:  # json.JSONDecodeError en dérive
+        return VOYANT_ATTENTION, PI_NON_INTERROGE if not brut else "?"
     return VOYANT_OK, ", ".join(f"{cle}: {valeur}" for cle, valeur in compteurs.items())
 
 
