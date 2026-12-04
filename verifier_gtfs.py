@@ -177,7 +177,7 @@ def comparer(routes_actuelles, routes_nouvelles):
     for cle in nouveaux:
         nouveaux_par_signature.setdefault(signature(g_nouv, cle), []).append(cle)
     renommes = []
-    for cle_disp in list(disparus):
+    for cle_disp in disparus:
         candidats = nouveaux_par_signature.get(signature(g_anc, cle_disp))
         if candidats:
             renommes.append((cle_disp, candidats.pop()))
