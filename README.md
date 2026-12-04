@@ -26,7 +26,7 @@ contrairement à la VPS (serveur public).
   - **Pi 2** (`PI2_HOST`) — en secours, cron commenté ; le réactiver nécessite de d'abord commenter les mêmes lignes côté Pi 4, pour éviter une double génération/numérotation (compteurs de `rapports/.compteur.json` synchronisés entre les deux à chaque bascule).
   - `executer_rapport_pi.sh` rapatrie d'abord `observations.db`/`alertes.csv` depuis la VPS par rsync, génère le rapport (`generer_rapport.py`), puis l'envoie au NAS (`envoyer_rapport_nas_pi.sh`) et pousse une copie à nom fixe (toujours écrasée, pas d'historique) vers la VPS (`envoyer_rapport_vps_pi.sh`) pour le bouton de téléchargement de l'onglet "Rapports" — seule exception au sens de circulation habituel (VPS -> Pi), la VPS ne pouvant pas atteindre le Pi/NAS elle-même. Ne garde localement que les 10 PDF les plus récents par période (le NAS et la VPS conservent chacun leur propre copie complète).
   - `sauvegarder_observations_nas.sh` (quotidien 03:45, indépendant de la génération de rapport) : sauvegarde datée d'`observations.db` (rapatrié depuis la VPS) vers le NAS, ne garde que les 3 sauvegardes les plus récentes.
-- **PC** — `viewer.py` (Tkinter) : rapatrie `observations.db` depuis la VPS par rsync (bouton "Rafraîchir depuis la VPS"), même fonctionnalités que l'appli web plus l'onglet "Guide statistiques" et les actions qui écrivent sur la VPS (boutons de l'onglet "Vérification GTFS"). `app_fastapi.py` peut aussi tourner en local sur le PC (utile pour tester une modification avant de la déployer, ou en secours hors-ligne) — il lit alors la copie locale d'`observations.db`, elle aussi rapatriée par `viewer.py`, sans se rafraîchir tout seul.
+- **PC** — `viewer.py` (Tkinter, **plus maintenu depuis le 2026-12-04** : conservé tel quel, sans corrections ni nouvelles fonctionnalités) : rapatrie `observations.db` depuis la VPS par rsync (bouton "Rafraîchir depuis la VPS"), même fonctionnalités que l'appli web plus l'onglet "Guide statistiques" et les actions qui écrivent sur la VPS (boutons de l'onglet "Vérification GTFS"). `app_fastapi.py` peut aussi tourner en local sur le PC (utile pour tester une modification avant de la déployer, ou en secours hors-ligne) — il lit alors la copie locale d'`observations.db`, elle aussi rapatriée par `viewer.py`, sans se rafraîchir tout seul.
 - **NAS** — destination des rapports PDF, et depuis le 2026-08-15 d'une sauvegarde quotidienne d'`observations.db` (voir `sauvegarder_observations_nas.sh` ci-dessus, 3 sauvegardes les plus récentes conservées). L'ancien historique CSV collecté par le Pi jusqu'au 2026-08-14 (`observations.csv`/`alertes.csv`/`backups/`) reste archivé séparément, figé à cette date (`backup_local.sh`/`backup_to_nas.sh`, retirés du cron, supprimés depuis).
 
 ## Fonctionnalités
@@ -40,7 +40,7 @@ Communes aux deux interfaces :
 - **Vérification GTFS** — écart entre le référentiel utilisé par l'appli et les horaires SNCF actuellement publiés (disparus/modifiés/nouveaux/renommés).
 - **Quizz** (hors section mobile) — questions à choix multiples sur la bonne lecture des statistiques affichées (contenu statique dérivé du guide statistiques, `static/quizz.js`, 20 questions) ; un index permet de sauter directement à une question précise sans perdre la progression de la partie en cours.
 
-Propre à `viewer.py` :
+Propre à `viewer.py` (plus maintenu depuis le 2026-12-04) :
 
 - **Guide statistiques** — explication de chaque statistique et code couleur (le même contenu alimente aussi `guide_statistiques.pdf`, via `generer_guide_statistiques.py`).
 - Boutons "Lancer la vérification maintenant", "Régénérer" et "Déployer vers la VPS" sur l'onglet "Vérification GTFS" — absents de la version web, qui reste volontairement en lecture seule tant qu'il n'y a pas d'authentification. "Déployer vers la VPS" envoie le référentiel régénéré (+ `gtfs/stops.txt`) et redémarre le service à distance pour qu'il en tienne compte immédiatement.
@@ -130,7 +130,7 @@ python3 build_reference.py
 
 ```bash
 uvicorn app_fastapi:app        # interface web (VPS en production ; ou PC, en local/test) — http://127.0.0.1:8000
-python3 viewer.py              # interface desktop Tkinter (PC)
+python3 viewer.py              # interface desktop Tkinter (PC) — plus maintenue
 python3 collect_realtime.py    # collecte (VPS, cron) — écrit observations.db (SQLite)
 python3 generer_rapport.py quotidien|hebdomadaire|mensuel
 ```
