@@ -73,6 +73,15 @@ from verifier_gtfs import charger_journal
 
 OBSERVATIONS_DB = "observations.db"
 
+# Textes SQL utilisés à plusieurs endroits (alerte SonarQube S1192, 2026-12-04) :
+# une seule définition, plutôt que le même littéral recopié 3 à 8 fois.
+SQL_DERNIER_POLL = "SELECT MAX(poll_time) FROM observations"
+SQL_PREMIER_POLL = "SELECT MIN(poll_time) FROM observations"
+SQL_DROP_CIRCULATIONS_ANNULEES = "DROP TABLE IF EXISTS temp.circulations_annulees"
+SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE = "DROP TABLE IF EXISTS temp.circulations_arrivees_periode"
+SQL_DROP_JOUR_HEURE_FILTRE = "DROP TABLE IF EXISTS temp.jour_heure_filtre"
+SQL_EXPR_ANNULEE = "(trip_id || '|' || start_date) IN (SELECT cle FROM circulations_annulees)"
+
 # Copies à nom fixe des PDF (poussées par le Pi via envoyer_rapport_vps_pi.sh,
 # écrasées à chaque nouvelle génération, pas d'historique ici) — pour le
 # bouton de téléchargement de l'onglet "Rapports" ; cette appli ne génère
@@ -263,7 +272,7 @@ def _charger_observations_incremental(cache, fenetre_jours=None, calculer_stats=
     # juste en le lisant.
     connexion = sqlite3.connect(OBSERVATIONS_DB)
     try:
-        dernier_poll = connexion.execute("SELECT MAX(poll_time) FROM observations").fetchone()[0]
+        dernier_poll = connexion.execute(SQL_DERNIER_POLL).fetchone()[0]
         if cache["dernier_poll"] == dernier_poll:
             return None
         try:
@@ -282,7 +291,7 @@ def _charger_observations_incremental(cache, fenetre_jours=None, calculer_stats=
                     # strictement en ajout) — calculé une seule fois ici,
                     # jamais recalculé ensuite, contrairement à total_lignes.
                     cache["debut_collecte"] = connexion.execute(
-                        "SELECT MIN(poll_time) FROM observations",
+                        SQL_PREMIER_POLL,
                     ).fetchone()[0]
                 if fenetre_jours is not None:
                     seuil_fenetre = (
@@ -1700,7 +1709,7 @@ def _materialiser_circulations_annulees(connexion):
     evenements = charger_evenements(PERTURBATIONS_FILE)
     annulations = evenements[evenements["type"] == "trajet_annule"]
     cles = (annulations["trip_id"] + "|" + annulations["start_date"].astype(str)).unique()
-    connexion.execute("DROP TABLE IF EXISTS temp.circulations_annulees")
+    connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
     connexion.execute("CREATE TEMP TABLE circulations_annulees (cle TEXT PRIMARY KEY)")
     connexion.executemany(
         "INSERT OR IGNORE INTO circulations_annulees (cle) VALUES (?)",
@@ -1776,7 +1785,7 @@ def _materialiser_circulations_arrivees_periode(connexion, debut_iso, fin_iso):
         if passage_estime is not None and pd.Timestamp(passage_estime) <= pd.Timestamp(dernier_poll):
             cles_arrivees.append(f"{trip_id}|{start_date}")
 
-    connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+    connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
     connexion.execute("CREATE TEMP TABLE circulations_arrivees_periode (cle TEXT PRIMARY KEY)")
     connexion.executemany(
         "INSERT INTO circulations_arrivees_periode (cle) VALUES (?)",
@@ -1806,13 +1815,13 @@ def _cles_circulations_arrivees_globales(connexion):
     suffit pas à éviter ce recalcul (portée : une connexion SQLite, recréée
     à chaque requête HTTP), d'où ce cache mémoire des clés elles-mêmes
     (petites chaînes, quelques Ko)."""
-    dernier_poll = connexion.execute("SELECT MAX(poll_time) FROM observations").fetchone()[0]
+    dernier_poll = connexion.execute(SQL_DERNIER_POLL).fetchone()[0]
     cache = _cache_circulations_arrivees_globales
     if cache["dernier_poll"] != dernier_poll:
         fin_iso = pd.Timestamp.now(tz="UTC").isoformat()
         _materialiser_circulations_arrivees_periode(connexion, BORNE_DEBUT_COLLECTE_ISO, fin_iso)
         cache["cles"] = [r[0] for r in connexion.execute("SELECT cle FROM circulations_arrivees_periode").fetchall()]
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+        connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
         cache["dernier_poll"] = dernier_poll
     return set(cache["cles"])
 
@@ -1824,7 +1833,7 @@ def _obtenir_circulations_arrivees_globales(connexion):
     que de recalculer. Appelant responsable du DROP TABLE ensuite, comme
     pour un appel direct à _materialiser_circulations_arrivees_periode."""
     cles = _cles_circulations_arrivees_globales(connexion)
-    connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+    connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
     connexion.execute("CREATE TEMP TABLE circulations_arrivees_periode (cle TEXT PRIMARY KEY)")
     connexion.executemany(
         "INSERT INTO circulations_arrivees_periode (cle) VALUES (?)",
@@ -1864,8 +1873,8 @@ def calculer_carte_stats_train_sql(connexion, train, gare="Toutes", jours=90, li
     debut = fin - pd.Timedelta(days=jours)
     debut_iso, fin_iso = debut.isoformat(), fin.isoformat()
 
-    connexion.execute("DROP TABLE IF EXISTS temp.circulations_annulees")
-    connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+    connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
+    connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
     try:
         _materialiser_circulations_annulees(connexion)
         # _obtenir_circulations_arrivees_globales (cache mémoire, voir son
@@ -1924,8 +1933,8 @@ def calculer_carte_stats_train_sql(connexion, train, gare="Toutes", jours=90, li
             params,
         ).fetchall()
     finally:
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_annulees")
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+        connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
+        connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
 
     if not lignes:
         return {"donnees_disponibles": False}
@@ -1970,11 +1979,12 @@ def calculer_carte_stats_train_sql(connexion, train, gare="Toutes", jours=90, li
             "weekend": "Weekend", "férié": "Jour férié",
         }.get(ctx["type_jour"])
         vac = ctx["vacances_scolaires"]
-        libelle_vacances = (
-            "Vacances scolaires" if vac == 1
-            else "Hors vacances scolaires" if vac == 0
-            else None
-        )
+        if vac == 1:
+            libelle_vacances = "Vacances scolaires"
+        elif vac == 0:
+            libelle_vacances = "Hors vacances scolaires"
+        else:
+            libelle_vacances = None
         parties = [p for p in (libelle_jour, libelle_vacances) if p]
         return " · ".join(parties) if parties else None
 
@@ -2251,8 +2261,8 @@ def calculer_donnees_graphique_historique_sql(connexion, gare, train, sens, limi
             debut_iso=BORNE_DEBUT_COLLECTE_ISO, fin_iso=fin_iso,
         )
     finally:
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_annulees")
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+        connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
+        connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
 
     stats_bloc = {
         "total": total, "en_retard": en_retard, "heures": heures, "minutes": minutes,
@@ -2311,7 +2321,7 @@ def _circulations_et_trains_stats_sql(
         "CASE WHEN trip_id GLOB '*:[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' "
         "THEN SUBSTR(trip_id, 1, LENGTH(trip_id) - 9) ELSE trip_id END"
     )
-    expr_annulee = "(trip_id || '|' || start_date) IN (SELECT cle FROM circulations_annulees)"
+    expr_annulee = SQL_EXPR_ANNULEE
     ligne = connexion.execute(
         f"""
         SELECT COUNT(DISTINCT trip_id || '|' || start_date) AS total,
@@ -2348,7 +2358,7 @@ def _pct_perturbees_severes_sql(connexion, gare, train, sens, limiter_ligne, deb
     _materialiser_circulations_annulees)."""
     where, params = _construire_where_sql(gare, train, sens, limiter_ligne, debut_iso=debut_iso, fin_iso=fin_iso)
     expr_retard = _EXPR_RETARD_S
-    expr_annulee = "(trip_id || '|' || start_date) IN (SELECT cle FROM circulations_annulees)"
+    expr_annulee = SQL_EXPR_ANNULEE
     total, severe = connexion.execute(
         f"""
         SELECT COUNT(DISTINCT trip_id || '|' || start_date) AS total,
@@ -2449,8 +2459,8 @@ def calculer_stats_globales_sql(
         if limiter_retard:
             connexion.execute("DROP TABLE IF EXISTS temp.circulations_retard")
         if depuis_debut_collecte:
-            connexion.execute("DROP TABLE IF EXISTS temp.circulations_annulees")
-            connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+            connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
+            connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
 
 
 # Cache des RÉSULTATS déjà calculés (pas des données brutes, contrairement à
@@ -2490,7 +2500,7 @@ def calculer_stats_globales_sql_avec_cache(connexion, gare, train, sens, limiter
         contexte_cache = _lire_cache_stats_globales_historique(connexion)
         if contexte_cache is not None:
             return contexte_cache
-    dernier_poll = connexion.execute("SELECT MAX(poll_time) FROM observations").fetchone()[0]
+    dernier_poll = connexion.execute(SQL_DERNIER_POLL).fetchone()[0]
     cache = _cache_resultats_stats_globales
     if cache["dernier_poll"] != dernier_poll:
         cache["dernier_poll"] = dernier_poll
@@ -2531,8 +2541,8 @@ def _calculer_stats_globales_sql_interne(
         f"{100 - pct_perturbe_severe:.1f}".replace(".", ",") if pct_perturbe_severe is not None else None
     )
 
-    debut_collecte = connexion.execute("SELECT MIN(poll_time) FROM observations").fetchone()[0]
-    fin_collecte = connexion.execute("SELECT MAX(poll_time) FROM observations").fetchone()[0]
+    debut_collecte = connexion.execute(SQL_PREMIER_POLL).fetchone()[0]
+    fin_collecte = connexion.execute(SQL_DERNIER_POLL).fetchone()[0]
     total_lignes = connexion.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
     # len(df_filtre) côté pandas incluait les lignes sans retard connu (pas
     # de dropna) — exiger_retard_connu=False pour ce seul compte, comme
@@ -2545,13 +2555,13 @@ def _calculer_stats_globales_sql_interne(
         gare, train, sens, limiter_ligne, limiter_retard=limiter_retard, exiger_retard_connu=False,
         debut_iso=debut_iso, fin_iso=fin_iso,
     )
-    nb_relevés_filtre = connexion.execute(
+    nb_releves_filtre = connexion.execute(
         f"SELECT COUNT(*) FROM observations WHERE {where_filtre}", params_filtre,
     ).fetchone()[0]
 
     date_debut_collecte = format_poll_time(debut_collecte).split(" à ")[0]
     resume_collecte = (
-        f"{nb_relevés_filtre} relevés (sur {total_lignes} au total, depuis le "
+        f"{nb_releves_filtre} relevés (sur {total_lignes} au total, depuis le "
         f"{date_debut_collecte}) — dernier relevé : {format_poll_time(fin_collecte)}"
     )
     tooltip_resume_collecte = (
@@ -2673,7 +2683,7 @@ def calculer_contexte_jour_heure_sql(connexion, gare, train, sens, limiter_ligne
     pandas (plot_df.empty) : chaque requête gère nativement l'absence de
     résultat (stats vides, reindex → tout NaN), _construire_barre gère déjà
     ce cas (barre.valeur = None)."""
-    connexion.execute("DROP TABLE IF EXISTS temp.jour_heure_filtre")
+    connexion.execute(SQL_DROP_JOUR_HEURE_FILTRE)
     try:
         _materialiser_jour_heure(connexion, gare, train, sens, limiter_ligne)
         stats_jour = _stats_par_categorie_sql(connexion, "jour_semaine", JOURS_ORDRE)
@@ -2681,7 +2691,7 @@ def calculer_contexte_jour_heure_sql(connexion, gare, train, sens, limiter_ligne
         stats_type_jour = _stats_par_categorie_sql(connexion, "type_jour_simple", ORDRE_TYPE_JOUR)
         stats_vacances = _stats_par_categorie_sql(connexion, "vacances", ORDRE_VACANCES)
     finally:
-        connexion.execute("DROP TABLE IF EXISTS temp.jour_heure_filtre")
+        connexion.execute(SQL_DROP_JOUR_HEURE_FILTRE)
     labels_jour = [j[:3] for j in JOURS_ORDRE]
     labels_heure = [f"{h}h" for h in range(24)]
 
@@ -2747,7 +2757,7 @@ def calculer_contexte_jour_heure_sql_avec_cache(connexion, gare, train, sens, li
         contexte_cache = _lire_cache_jour_heure_historique(connexion)
         if contexte_cache is not None:
             return contexte_cache
-    dernier_poll = connexion.execute("SELECT MAX(poll_time) FROM observations").fetchone()[0]
+    dernier_poll = connexion.execute(SQL_DERNIER_POLL).fetchone()[0]
     cache = _cache_resultats_jour_heure
     if cache["dernier_poll"] != dernier_poll:
         cache["dernier_poll"] = dernier_poll
@@ -2817,7 +2827,7 @@ def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
     (réservé à Plotly) : les barres sont consommées directement par Jinja/
     CSS (pas de graphique Plotly côté mobile, plus léger)."""
     granularite = request.query_params.get("granularite") or "heure"
-    connexion.execute("DROP TABLE IF EXISTS temp.jour_heure_filtre")
+    connexion.execute(SQL_DROP_JOUR_HEURE_FILTRE)
     try:
         _materialiser_jour_heure(connexion, gare, "Tous", "Tous", True)
         if granularite == "jour":
@@ -2827,7 +2837,7 @@ def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
             stats = _stats_par_categorie_sql(connexion, "heure_locale", list(range(24)))
             labels = [f"{h}h" for h in range(24)]
     finally:
-        connexion.execute("DROP TABLE IF EXISTS temp.jour_heure_filtre")
+        connexion.execute(SQL_DROP_JOUR_HEURE_FILTRE)
 
     barres_pct = _construire_barre(stats, "pct", labels, " %", avec_moyenne=False)
     # hauteur_pct (0-100, relative au max de la série, pas à une échelle
@@ -2850,7 +2860,12 @@ def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
             b["classe_couleur"] = ""
         else:
             b["hauteur_pct"] = round(100 * b["valeur"] / valeur_max) if valeur_max else 0
-            b["classe_couleur"] = "rouge" if b["valeur"] >= 15 else "orange" if b["valeur"] >= 8 else "verte"
+            if b["valeur"] >= 15:
+                b["classe_couleur"] = "rouge"
+            elif b["valeur"] >= 8:
+                b["classe_couleur"] = "orange"
+            else:
+                b["classe_couleur"] = "verte"
     meilleur, pire = _meilleur_et_pire_creneau(stats, labels, granularite)
     return {
         "granularite": granularite,
@@ -3203,7 +3218,7 @@ def _construire_detail_perturbees_sql(
         "Toutes", "Tous", "Tous", False, debut_iso=debut_iso, fin_iso=fin_iso,
     )
     expr_retard = _EXPR_RETARD_S
-    expr_annulee = "(trip_id || '|' || start_date) IN (SELECT cle FROM circulations_annulees)"
+    expr_annulee = SQL_EXPR_ANNULEE
     lignes = connexion.execute(
         f"""
         SELECT trip_id, start_date, MAX({expr_retard}) / 60.0 AS retard_max_ligne,
@@ -3550,7 +3565,7 @@ def _moyenne_mois_precedent_sql(connexion, debut_local):
     courante après cet appel s'il en a encore besoin."""
     debut_mois_precedent = debut_local - pd.DateOffset(months=1)
     debut_mois_precedent_utc = debut_mois_precedent.tz_convert("UTC")
-    premiere_donnee = connexion.execute("SELECT MIN(poll_time) FROM observations").fetchone()[0]
+    premiere_donnee = connexion.execute(SQL_PREMIER_POLL).fetchone()[0]
     if premiere_donnee is None or pd.Timestamp(premiere_donnee) > debut_mois_precedent_utc:
         return None
     debut_prec_iso = debut_mois_precedent_utc.isoformat()
@@ -3717,10 +3732,10 @@ def calculer_contexte_rapport_sql(connexion, nom_periode, maintenant_utc=None):
             reference_donnees["variantes"], reference_donnees["calendrier"],
         )
     finally:
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_arrivees_periode")
+        connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
         connexion.execute("DROP TABLE IF EXISTS temp.derniers_complet_periode")
         connexion.execute("DROP TABLE IF EXISTS temp.rapport_filtre")
-        connexion.execute("DROP TABLE IF EXISTS temp.circulations_annulees")
+        connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
 
     return contexte
 
@@ -3738,7 +3753,7 @@ def calculer_contexte_rapport_sql_avec_cache(connexion, nom_periode):
     _cache_resultats_rapport ci-dessus."""
     maintenant_utc = pd.Timestamp.now(tz="UTC")
     _, fin_local = calculer_periode(nom_periode, maintenant_utc)
-    dernier_poll = connexion.execute("SELECT MAX(poll_time) FROM observations").fetchone()[0]
+    dernier_poll = connexion.execute(SQL_DERNIER_POLL).fetchone()[0]
     cache = _cache_resultats_rapport
     if cache["dernier_poll"] != dernier_poll:
         cache["dernier_poll"] = dernier_poll
@@ -4297,9 +4312,12 @@ def calculer_contexte_train(request: Request, df, gare, train, sens):
 
     trajet_demande = request.query_params.get("trajet") or ""
     valeurs_valides = {valeur for valeur, _ in options_trajet}
-    trajet_choisi = trajet_demande if trajet_demande in valeurs_valides else (
-        options_trajet[0][0] if options_trajet else ""
-    )
+    if trajet_demande in valeurs_valides:
+        trajet_choisi = trajet_demande
+    elif options_trajet:
+        trajet_choisi = options_trajet[0][0]
+    else:
+        trajet_choisi = ""
     vue_train = request.query_params.get("vue_train") or "Escalier"
     # Porte l'aide contextuelle de _render_train_tab (viewer.py:2078-2090),
     # différente selon la vue sélectionnée.
@@ -4757,7 +4775,10 @@ RAPPORTS_PDF_FICHIERS = {
 }
 
 
-@app.get("/rapports/{periode}/telecharger")
+@app.get(
+    "/rapports/{periode}/telecharger",
+    responses={404: {"description": "Période inconnue, ou rapport PDF pas encore déposé par le Pi"}},
+)
 def telecharger_rapport(periode: str):
     """Sert la copie à nom fixe poussée par le Pi (envoyer_rapport_vps_pi.sh)
     — cette appli ne génère jamais elle-même de PDF, voir RAPPORTS_PDF_DIR."""
