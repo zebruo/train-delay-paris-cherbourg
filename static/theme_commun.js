@@ -29,9 +29,18 @@ function couleurThemeAlpha(nomVariable, alpha) {
 // "Suivi d'un train" (voir mémoire du projet), une valeur courante genre
 // 2-3 min n'aurait sinon qu'une seule graduation visible ("0") avec un pas
 // de 5.
+// Paliers [maximum de l'axe, pas de graduation], dans l'ordre croissant ;
+// pasParPaliers sert aussi à calculerTicksY (train.js), avec ses propres
+// paliers (remplace des ternaires imbriquées, SonarQube, 2026-12-04).
+const PALIERS_PAS_Y = [[2, 0.5], [5, 1], [10, 2], [20, 5], [50, 10], [100, 20], [200, 50]];
+
+function pasParPaliers(maxY, paliers, pasAuDela) {
+    const palier = paliers.find(([limite]) => maxY <= limite);
+    return palier ? palier[1] : pasAuDela;
+}
+
 function pasYAxe(maxY) {
-    return maxY <= 2 ? 0.5 : maxY <= 5 ? 1 : maxY <= 10 ? 2 : maxY <= 20 ? 5 :
-        maxY <= 50 ? 10 : maxY <= 100 ? 20 : maxY <= 200 ? 50 : 100;
+    return pasParPaliers(maxY, PALIERS_PAS_Y, 100);
 }
 
 function calculerTicksYAxe(maxY) {

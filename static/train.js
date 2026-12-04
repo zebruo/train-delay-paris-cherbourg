@@ -40,14 +40,14 @@ function dessinerEscalier(donnees) {
         showlegend: false,
         text: donnees.points.map((p) => texteInfoBulleEscalier(p, donnees)),
         hovertemplate: "%{text}<extra></extra>",
-    });
+    },
     // Légende manuelle (2 entrées fixes, comme _render_train_escalier) : une
     // trace fantôme par entrée, sans point réel affiché sur le graphique.
-    traces.push({
+    {
         x: [null], y: [null], type: "scatter", mode: "lines",
         line: { color: COULEUR_FIGE, width: 1.8 }, name: "Gare déjà passée (figé)",
-    });
-    traces.push({
+    },
+    {
         x: [null], y: [null], type: "scatter", mode: "lines",
         line: { color: COULEUR_PAS_FIGE, width: 1.8, dash: "dash" },
         name: "Gare pas encore atteinte (peut encore changer)",
@@ -114,8 +114,10 @@ function calculerPlageY(maxY) {
 // sinon affiché un "-5" en bas, dans la marge ajoutée par calculerPlageY.
 // Généré à la main plutôt que filtré, pour ne jamais dépendre du pas que
 // Plotly aurait choisi automatiquement.
+const PALIERS_PAS_Y_TRAIN = [[20, 5], [50, 10], [100, 20], [200, 50]];
+
 function calculerTicksY(maxY) {
-    const pas = maxY <= 20 ? 5 : maxY <= 50 ? 10 : maxY <= 100 ? 20 : maxY <= 200 ? 50 : 100;
+    const pas = pasParPaliers(maxY, PALIERS_PAS_Y_TRAIN, 100);
     const vals = [];
     for (let v = 0; v <= maxY + pas; v += pas) vals.push(v);
     return vals;

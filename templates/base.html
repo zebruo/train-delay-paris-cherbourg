@@ -221,7 +221,7 @@
             // "visible" : sinon, si le toast était déjà visible (ex:
             // "Rafraîchissement lancé" → "Données à jour" juste après),
             // l'animation d'entrée ne rejouerait pas.
-            void toast.offsetWidth;
+            toast.getBoundingClientRect();
             toast.classList.add("visible");
 
             const duree = dureeMs !== undefined ? dureeMs : TOAST_DUREES[type];
@@ -348,7 +348,7 @@
         // juste à réduire les allers-retours pendant une session de
         // navigation active, pas à suivre la fraîcheur des données au plus
         // près, demande explicite de l'utilisateur, 2026-09-10.
-        const ONGLETS_CACHABLES = ["tableau", "travaux", "gtfs"];
+        const ONGLETS_CACHABLES = new Set(["tableau", "travaux", "gtfs"]);
         const DUREE_CACHE_ONGLET_MS = 10 * 60 * 1000;
         let _cacheOnglets = {};
 
@@ -359,7 +359,7 @@
         }
 
         function peutUtiliserCacheOnglet(vue) {
-            if (!ONGLETS_CACHABLES.includes(vue)) return false;
+            if (!ONGLETS_CACHABLES.has(vue)) return false;
             const entree = _cacheOnglets[cleCacheOnglet(vue)];
             return !!entree && (Date.now() - entree.horodatage) < DUREE_CACHE_ONGLET_MS;
         }
@@ -430,7 +430,7 @@
         // cette combinaison.
         document.body.addEventListener("htmx:afterSettle", (e) => {
             const vue = document.getElementById("vue-active").value;
-            if (e.detail.target && e.detail.target.id === "zone-contenu" && ONGLETS_CACHABLES.includes(vue)) {
+            if (e.detail.target && e.detail.target.id === "zone-contenu" && ONGLETS_CACHABLES.has(vue)) {
                 _cacheOnglets[cleCacheOnglet(vue)] = {
                     horodatage: Date.now(),
                     html: document.getElementById("zone-contenu").innerHTML,

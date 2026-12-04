@@ -137,8 +137,10 @@ function dessinerGraphique(donnees) {
     ["retard", "pct"].forEach((cle, i) => {
         const serie = donnees[cle];
         const { x: axeX, y: axeY } = axes[cle];
-        traces.push(traceTrous(serie, axeX, axeY, i === 0));
-        traces.push(traceLigne(serie, couleurs[cle], axeX, axeY, "Relevés — " + noms[cle], unites[cle]));
+        traces.push(
+            traceTrous(serie, axeX, axeY, i === 0),
+            traceLigne(serie, couleurs[cle], axeX, axeY, "Relevés — " + noms[cle], unites[cle]),
+        );
         const max = traceMax(serie, couleurs[cle], axeX, axeY);
         if (max) traces.push(max);
         const moyenne = traceMoyenne(serie, couleurs[cle], axeX, axeY);

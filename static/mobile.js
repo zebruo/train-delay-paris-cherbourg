@@ -4,8 +4,8 @@
 // bascule visuelle des icônes à faire ici : gérée en CSS pur via
 // [data-theme] (voir mobile.css), déjà à jour au prochain repaint.
 function basculerThemeMobile() {
-    var actuel = document.documentElement.dataset.theme || "dark";
-    var nouveau = actuel === "dark" ? "light" : "dark";
+    const actuel = document.documentElement.dataset.theme || "dark";
+    const nouveau = actuel === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = nouveau;
     localStorage.setItem("theme", nouveau);
 }
