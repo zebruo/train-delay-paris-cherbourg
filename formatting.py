@@ -495,14 +495,14 @@ def calculer_stats_bloc(df):
         maximums_par_train, "train", "trains", format_numero_train, lambda v: f"{v:.0f} min",
     )
 
-    return dict(
-        total=total, en_retard=en_retard,
-        heures=heures, minutes=minutes, nb_passages_impactes=len(passages_impactes),
-        moyen=df["retard_min"].mean(),
-        pire_gare_texte=pire_gare_texte,
-        label_pire_gare=label_pire_gare,
-        retard_max_texte=retard_max_texte,
-    )
+    return {
+        "total": total, "en_retard": en_retard,
+        "heures": heures, "minutes": minutes, "nb_passages_impactes": len(passages_impactes),
+        "moyen": df["retard_min"].mean(),
+        "pire_gare_texte": pire_gare_texte,
+        "label_pire_gare": label_pire_gare,
+        "retard_max_texte": retard_max_texte,
+    }
 
 
 # Codes 5 lettres "maison" (pas des codes officiels SNCF confirmés), utilisés
@@ -744,6 +744,11 @@ def _distance_circulaire(a, b):
     return min(d, 1440 - d)
 
 
+# Format « jour/mois » (ex. "17/10") partagé par les bornes de variante et la
+# comparaison avec la date du jour (alerte SonarQube S1192, 2026-12-04).
+FORMAT_JOUR_MOIS = "%d/%m"
+
+
 def _jours_semaine_actifs(service_id, calendrier):
     """(jours de la semaine actifs, date_min, date_max) pour ce service —
     jours_actifs : entiers 0=lundi..6=dimanche (même convention que
@@ -761,8 +766,8 @@ def _jours_semaine_actifs(service_id, calendrier):
     if not dates:
         return frozenset(), None, None
     jours_actifs = frozenset(datetime.strptime(d, "%Y%m%d").weekday() for d in dates)
-    date_min = datetime.strptime(dates[0], "%Y%m%d").strftime("%d/%m")
-    date_max = datetime.strptime(dates[-1], "%Y%m%d").strftime("%d/%m")
+    date_min = datetime.strptime(dates[0], "%Y%m%d").strftime(FORMAT_JOUR_MOIS)
+    date_max = datetime.strptime(dates[-1], "%Y%m%d").strftime(FORMAT_JOUR_MOIS)
     return jours_actifs, date_min, date_max
 
 
@@ -1105,7 +1110,7 @@ def _cle_selection_variante(date_min, date_max):
     valide aujourd'hui."""
     if not date_min or not date_max:
         return (False, (-1, -1))
-    aujourdhui = _cle_recence_date_max(datetime.now(PARIS_TZ).strftime("%d/%m"))
+    aujourdhui = _cle_recence_date_max(datetime.now(PARIS_TZ).strftime(FORMAT_JOUR_MOIS))
     active_aujourdhui = _cle_recence_date_max(date_min) <= aujourdhui <= _cle_recence_date_max(date_max)
     return (active_aujourdhui, _cle_recence_date_max(date_max))
 
