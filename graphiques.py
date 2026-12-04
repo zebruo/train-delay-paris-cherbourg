@@ -69,7 +69,7 @@ def marquer_maximum(ax, serie, couleur, unite, explication, survol=None):
         f"Max : {v_max:.1f}{unite}\n{t_max_local.strftime('%d/%m %Hh%M')}",
         xy=(t_max, v_max), xytext=(8, 8), textcoords="offset points",
         fontsize=7, color="#333333",
-        bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=couleur, alpha=0.9),
+        bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": couleur, "alpha": 0.9},
     )
     if survol is not None:
         survol.enregistrer(point, explication)
@@ -101,7 +101,7 @@ def marquer_moyenne(ax, serie, couleur, unite, explication, survol=None):
         # quand la ligne de moyenne passe pile devant une barre de la même
         # couleur (repéré par l'utilisateur, 2026-07-30, sur les graphiques
         # à barres de l'onglet Par jour/heure).
-        bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.8),
+        bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "none", "alpha": 0.8},
     )
     if survol is not None:
         survol.enregistrer(ligne, explication)
