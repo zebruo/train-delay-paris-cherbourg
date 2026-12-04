@@ -247,6 +247,18 @@ def _duree_depuis(ligne):
     return duree.strip() or None
 
 
+def _entier_section(section, index):
+    """section[index] sans espaces s'il ne contient que des chiffres, sinon
+    None (ligne absente ou non numérique). Factorise la lecture, répétée 3 fois
+    dans _service_etat, de ses lignes « mémoire courante », « pic » et « nombre
+    d'erreurs » (extrait le 2026-12-04 : la complexité de _service_etat
+    dépassait la limite de 15 de SonarQube, 17 contre 11 ensuite)."""
+    if index >= len(section):
+        return None
+    valeur = section[index].strip()
+    return valeur if valeur.isdigit() else None
+
+
 def _service_etat(section):
     # "Active: active (running) since Mon 2026-08-17 00:37:18 CEST; 8h ago"
     # -> "actif — depuis 8h" ; repli sur la ligne brute si le motif attendu
@@ -256,9 +268,9 @@ def _service_etat(section):
     duree = _duree_depuis(ligne)
     etat = "actif" if actif else (ligne or "?")
     depuis = f" — depuis {duree}" if duree else ""
-    mem_courante = section[1].strip() if len(section) > 1 and section[1].strip().isdigit() else None
-    mem_pic = section[2].strip() if len(section) > 2 and section[2].strip().isdigit() else None
-    nb_erreurs_brut = section[3].strip() if len(section) > 3 and section[3].strip().isdigit() else None
+    mem_courante = _entier_section(section, 1)
+    mem_pic = _entier_section(section, 2)
+    nb_erreurs_brut = _entier_section(section, 3)
     ram_texte = (
         f", RAM {round(int(mem_courante) / 1_000_000)}/{round(int(mem_pic) / 1_000_000)} Mo (pic)"
         if mem_courante and mem_pic else ""
