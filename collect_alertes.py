@@ -6,11 +6,19 @@ Contrairement à collect_realtime.py (retards, toutes les 5 min), une alerte
 reste active plusieurs heures/jours d'affilée — inutile de la sonder aussi
 souvent : à lancer toutes les 60 min via une tâche planifiée séparée.
 
-Le recoupement se fait par gare (informed_entity.stop_id), pas par trip_id :
-la plupart des trip_id du flux d'alertes utilisent un format court
-incompatible avec celui du flux de retards (voir mémoire du projet), alors
-que les stop_id sont au même format ("StopArea:OCE<code>") que
-gtfs/stops.txt, déjà utilisé pour résoudre les gares du flux de retards.
+Recoupement en deux temps (corrigé le 2026-12-07) :
+- par gare (informed_entity.stop_id, format "StopArea:OCE<code>", résolu
+  via gtfs/stops.txt) — seul critère jusqu'ici ;
+- par NUMÉRO DE TRAIN (informed_entity.trip) : le flux désigne presque
+  toujours les trains concernés plutôt que les gares (10 733 entités trip
+  contre 156 stop_id sur un échantillon du 2026-12-07). Ses trip_id sont
+  courts ("OCESN852636F", aussi "...R", "OCELO...", "OCEEA...") et ne
+  correspondent pas tels quels à ceux du flux de retards, mais ils
+  contiennent le numéro du train, comparé à ceux du référentiel. Sans ce
+  second critère, AUCUNE alerte n'avait été retenue entre le 2026-08-13 et
+  le 2026-12-07 (alertes.csv réduit à son en-tête), alors que le flux en
+  contenait plusieurs par jour pour la ligne (heurts d'animaux, vitesse
+  réduite, trains courts...).
 """
 import csv
 import os
@@ -31,6 +39,22 @@ GARES_LIGNE = {
     "Lisieux", "Caen", "Bayeux", "Lison", "Carentan", "Valognes", "Cherbourg",
 }
 
+# Numéro de train dans un trip_id SNCF, des deux flux : "OCESN852636F"
+# (alertes) comme "OCESN852636F1187_F:TER:..." (référentiel).
+MOTIF_NUMERO_TRAIN = re.compile(r"^OCE[A-Z]{2}(\d+)[A-Z]")
+
+# Au-delà de ce nombre de trains de la ligne cités, une alerte est une
+# information générale (ex : « Service annuel 2027 », 674 trains cités,
+# active un mois entier) et non une perturbation : elle s'afficherait sinon
+# dans chaque rapport de la période. Une vraie perturbation en cite au plus
+# une douzaine (échantillon du 2026-12-07). Ne s'applique pas aux alertes
+# retenues par gare.
+MAX_TRAINS_CITES = 50
+
+# Titres génériques sans contenu : la vraie information est alors dans la
+# description (« Les conditions climatiques exceptionnelles imposent... »).
+TITRES_GENERIQUES = ("plus d'information", "plus d'informations")
+
 
 def build_stop_names():
     """Correspondance stop_id -> nom de gare, à partir du référentiel
@@ -49,6 +73,28 @@ def build_stop_names():
     except FileNotFoundError:
         pass  # gtfs/ n'est qu'un complément local optionnel, pas indispensable
     return noms
+
+
+def numeros_trains_ligne():
+    """Numéros des trains du référentiel (ceux de la ligne)."""
+    numeros = set()
+    with open("reference_paris_cherbourg.csv", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            m = MOTIF_NUMERO_TRAIN.match(row["trip_id"])
+            if m:
+                numeros.add(m.group(1))
+    return numeros
+
+
+def libelle_trains(numeros):
+    """« Train 851024 » / « Trains 3320, 3321, 852038 (+2) » : tient lieu de
+    colonne « gares » pour une alerte retenue par numéro de train seulement
+    (le rapport PDF et l'onglet Perturbations l'affichent tel quel)."""
+    tries = sorted(numeros, key=int)
+    if len(tries) == 1:
+        return f"Train {tries[0]}"
+    reste = f" (+{len(tries) - 3})" if len(tries) > 3 else ""
+    return "Trains " + ", ".join(tries[:3]) + reste
 
 
 def fetch_feed():
@@ -80,28 +126,39 @@ def formater_horodatage(ts):
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat() if ts else ""
 
 
-def alertes_pertinentes(feed, stop_names):
-    """Filtre les alertes du flux à celles citant au moins une gare de la
-    ligne, avec les gares concernées déjà résolues en noms lisibles."""
+def alertes_pertinentes(feed, stop_names, trains_ligne):
+    """Filtre les alertes du flux à celles citant au moins une gare OU un
+    train de la ligne (voir le docstring du module), avec les gares
+    concernées résolues en noms lisibles — ou, à défaut, les numéros des
+    trains concernés."""
     for entity in feed.entity:
         if not entity.HasField("alert"):
             continue
         alert = entity.alert
         stop_ids = [ie.stop_id for ie in alert.informed_entity if ie.HasField("stop_id")]
         gares = sorted({stop_names[sid] for sid in stop_ids if sid in stop_names} & GARES_LIGNE)
-        if not gares:
+        trains = {
+            m.group(1)
+            for ie in alert.informed_entity if ie.HasField("trip")
+            for m in [MOTIF_NUMERO_TRAIN.match(ie.trip.trip_id)] if m
+        } & trains_ligne
+        if not gares and not (0 < len(trains) <= MAX_TRAINS_CITES):
             continue
         debut = alert.active_period[0].start if alert.active_period else None
         fin = alert.active_period[0].end if alert.active_period else None
+        texte = texte_fr(alert.header_text)
+        description = texte_fr(alert.description_text)
+        if texte.rstrip(" :").lower() in TITRES_GENERIQUES and description:
+            texte = description
         yield {
             "id": entity.id,
-            "gares": ", ".join(gares),
+            "gares": ", ".join(gares) if gares else libelle_trains(trains),
             "cause": gtfs_realtime_pb2.Alert.Cause.Name(alert.cause),
             "effet": gtfs_realtime_pb2.Alert.Effect.Name(alert.effect),
             "debut": formater_horodatage(debut),
             "fin": formater_horodatage(fin),
-            "texte": texte_fr(alert.header_text),
-            "description": texte_fr(alert.description_text),
+            "texte": texte,
+            "description": description,
         }
 
 
@@ -121,7 +178,8 @@ def main():
     # capture donc que l'état de l'alerte au moment où elle est vue pour la
     # première fois : si son texte ou sa période changent ensuite, cette
     # mise à jour n'est pas répercutée (limite acceptée pour une v1).
-    nouvelles = [a for a in alertes_pertinentes(feed, stop_names) if a["id"] not in ids_connus]
+    nouvelles = [a for a in alertes_pertinentes(feed, stop_names, numeros_trains_ligne())
+                 if a["id"] not in ids_connus]
     for a in nouvelles:
         a["poll_time"] = poll_time
 

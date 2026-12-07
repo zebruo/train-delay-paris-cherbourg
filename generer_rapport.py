@@ -78,6 +78,10 @@ SEUIL_RETARD_MOYEN = 5
 
 OBSERVATIONS_DB = "observations.db"
 ALERTES_FILE = "alertes.csv"
+# Détail des alertes dans le PDF : au plus 5 lignes + 1 ligne « … et N
+# autres », chacune tronquée pour ne pas déborder de la page (voir generer()).
+MAX_ALERTES_PDF = 5
+LARGEUR_LIGNE_ALERTE = 115
 PERTURBATIONS_FILE = "perturbations_detectees.csv"
 RAPPORTS_DIR = "rapports"
 COMPTEUR_FILE = f"{RAPPORTS_DIR}/.compteur.json"
@@ -1152,10 +1156,24 @@ def generer(nom_periode, maintenant=None):
         # (voir plus haut) — cette rangée ne porte plus que le détail.
         ax_alertes = fig.add_subplot(gs[2 + lignes_mensuel + lignes_entete_top5 + n_graphiques + 1, :])
         ax_alertes.axis("off")
+        # La rangée ne contient que ~6 lignes : depuis que collect_alertes.py
+        # retient aussi les alertes par numéro de train (2026-12-07), une
+        # semaine peut en compter des dizaines — les plus récentes d'abord,
+        # tronquées à la largeur de la page, le reste résumé en une ligne
+        # (détail complet dans l'onglet Perturbations / Rapports du site).
+        recentes = alertes_periode.sort_values("debut", ascending=False, na_position="last")
+        affichees = recentes.head(MAX_ALERTES_PDF)
         y = 1.0
-        for _, a in alertes_periode.iterrows():
-            ax_alertes.text(0, y, f"⚠ {a['gares']} — {a['texte']}", fontsize=8.5, va="top")
+        for _, a in affichees.iterrows():
+            ligne = f"⚠ {a['gares']} — {a['texte']}"
+            if len(ligne) > LARGEUR_LIGNE_ALERTE:
+                ligne = ligne[:LARGEUR_LIGNE_ALERTE - 1] + "…"
+            ax_alertes.text(0, y, ligne, fontsize=8.5, va="top")
             y -= 0.18
+        reste = len(alertes_periode) - len(affichees)
+        if reste:
+            ax_alertes.text(0, y, f"… et {reste} autre(s) alerte(s) — détail sur le site, onglet Rapports.",
+                            fontsize=8.5, va="top", style="italic")
 
     # Pied de page : mêmes sources que le bouton "Sources des données" de
     # viewer.py, réduites à celles réellement exploitées dans ce rapport
