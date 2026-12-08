@@ -1212,6 +1212,12 @@ DELAI_SORTIE_FLUX = pd.Timedelta(minutes=30)
 # début / après la fin de la période : borne la lecture SQL de l'historique
 # complet de chaque circulation candidate.
 MARGE_HISTORIQUE_CIRCULATION = pd.Timedelta(days=1)
+# Le flux retire souvent un train juste avant son arrivée : dernier relevé
+# 2-4 min avant le passage estimé au terminus (852058 et 852616, 07/12 —
+# 35 cas sur 53 en 60 jours à <= 5 min). Un intervalle de relevé (5 min) :
+# terminus considéré atteint pour la carte seulement ; circulation_est_
+# arrivee (statistiques des rapports) garde la règle stricte (2026-12-08).
+TOLERANCE_TERMINUS_NON_CONFIRMEE = pd.Timedelta(minutes=5)
 
 # Pour les circulations dont le DERNIER relevé (tout l'historique, pas
 # seulement la période) tombe dans [debut, fin) : dernier relevé par
@@ -1264,14 +1270,18 @@ def _terminus_atteint(circ, variante, start_date, dernier_poll):
     _materialiser_circulations_arrivees_periode (app_fastapi.py) — passage
     estimé au terminus (dernier retard connu) au plus tard au dernier
     relevé — mais sur TOUT l'historique de la circulation, pas seulement la
-    période du rapport."""
+    période du rapport, et avec TOLERANCE_TERMINUS_NON_CONFIRMEE (train
+    retiré du flux juste avant son arrivée)."""
     terminus = variante["gares"][-1]
     ligne_terminus = next((l for l in circ if l[0] == terminus), None)
     if ligne_terminus is None:
         return False
     heure_terminus = dict(zip(variante["gares"], variante["horaires"])).get(terminus)
     passage_estime = estimer_passage_reel(heure_terminus, start_date, ligne_terminus[2])
-    return passage_estime is not None and passage_estime <= dernier_poll
+    return (
+        passage_estime is not None
+        and passage_estime <= dernier_poll + TOLERANCE_TERMINUS_NON_CONFIRMEE
+    )
 
 
 def _derniere_gare_vue(circ, variante):

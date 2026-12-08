@@ -204,7 +204,7 @@
         {% if detail_non_confirmees is defined %}
             {% set nb_non_confirmees = detail_non_confirmees|length %}
             <div class="stat">
-                <div class="stat-label">Arrivées non confirmées <span class="icone-info" title="Circulations que le flux temps réel SNCF a cessé de suivre avant leur arrivée (retardée) au terminus : leur arrivée n'a jamais pu être confirmée, elles ne sont donc comptées dans aucun autre chiffre de ce rapport. Le dernier retard connu est une prévision, pas un retard constaté. Retenues à partir de 5 min de retard sur une gare de la ligne ; annulations exclues (voir Circulations annulées).">ℹ</span></div>
+                <div class="stat-label">Arrivées non confirmées <span class="icone-info" title="Circulations que le flux temps réel SNCF a cessé de suivre avant leur arrivée (retardée) au terminus : leur arrivée n'a jamais pu être confirmée, elles ne sont donc comptées dans aucun autre chiffre de ce rapport. Le dernier retard connu est une prévision, pas un retard constaté. Retenues à partir de 5 min de retard sur une gare de la ligne ; non retenues si le train a disparu du flux moins de 5 min avant son arrivée prévue (presque sûrement arrivé) ; annulations exclues (voir Circulations annulées).">ℹ</span></div>
                 <div class="stat-valeur">
                     {% if nb_non_confirmees > 0 %}
                         <span class="pastille pastille-rouge">{{ nb_non_confirmees }}</span>
