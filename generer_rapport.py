@@ -827,8 +827,11 @@ def generer(nom_periode, maintenant=None):
         )
     else:
         texte_meteo = "Météo : non disponible sur cette période."
+    # Sans « active(s) » (2026-12-08) : alertes actives à un moment de la
+    # période, pas forcément en cours au moment du rapport.
+    pluriel_alertes = "s" if len(alertes_periode) > 1 else ""
     texte_alertes = (
-        f"Perturbations sur la période : {len(alertes_periode)} alerte(s) active(s) (détail ci-dessous)."
+        f"Perturbations sur la période : {len(alertes_periode)} alerte{pluriel_alertes} (détail ci-dessous)."
         if has_alertes else "Perturbations sur la période : aucune alerte connue."
     )
     # Invisible des stats de retard ci-dessus (voir circulation_est_arrivee)
@@ -1180,7 +1183,7 @@ def generer(nom_periode, maintenant=None):
                 finaliser_axes(ax_g, y_max_min=15)
 
     if has_alertes:
-        # Le résumé ("N alerte(s) active(s)") est déjà affiché sous la météo
+        # Le résumé ("N alertes") est déjà affiché sous la météo
         # (voir plus haut) — cette rangée ne porte plus que le détail.
         ax_alertes = fig.add_subplot(gs[2 + lignes_mensuel + lignes_entete_top5 + n_graphiques + 1, :])
         ax_alertes.axis("off")

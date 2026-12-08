@@ -3851,8 +3851,13 @@ def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
     # deux vues sont mutuellement exclusives, jamais mergées dans le même
     # contexte de requête.
     resultat["lignes_alertes"] = lignes_alertes
+    # Sans « active(s) » (2026-12-08) : on compte les alertes actives à un
+    # moment de la période, pas celles en cours maintenant — le mot laissait
+    # croire au second sens (celui de l'onglet Perturbations).
+    n_alertes = len(lignes_alertes)
+    pluriel_alertes = "s" if n_alertes > 1 else ""
     resultat["rapport_texte_alertes"] = (
-        f"Perturbations sur la période : {len(lignes_alertes)} alerte(s) active(s)."
+        f"Perturbations sur la période : {n_alertes} alerte{pluriel_alertes}."
         if lignes_alertes else
         "Perturbations sur la période : aucune alerte connue."
     )
