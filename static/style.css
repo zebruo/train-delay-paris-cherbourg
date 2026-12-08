@@ -2059,6 +2059,10 @@ dans quizz.js. */
 .bilan-bloc h4 { margin: 0 0 4px; font-size: 14px; color: var(--texte-attenue); }
 .bilan-bloc p { margin: 0 0 8px; }
 .bilan-hausse { color: var(--rouge-texte); font-weight: 600; }
+/* Pastille du détail (% de passages ≤ 5 min) : même couleur que la gare
+   dans la frise (vert par défaut, celui de .pastille). */
+.pastille.bilan-pastille-orange { background: rgba(249, 115, 22, 0.14); color: #f97316; }
+.pastille.bilan-pastille-rouge { background: var(--rouge-fond); color: var(--rouge-texte); }
 .bilan-mois { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; margin: 5px 0; font-size: 14px; }
 .bilan-mois span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .bilan-barre { height: 14px; border-radius: 2px; }

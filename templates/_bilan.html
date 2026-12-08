@@ -61,7 +61,7 @@
                     {% if s.passages %}
                         <p>Passages sans retard : <b>{{ s.sans_retard }} / {{ s.passages }}</b>
                            <span class="stat-attenue">({{ s.pct_sans_retard_texte }}&nbsp;% strict —</span>
-                           <span class="pastille">{{ s.pct_sans_retard_tolerant_texte }}&nbsp;%</span>
+                           <span class="pastille bilan-pastille-{{ s.niveau }}">{{ s.pct_sans_retard_tolerant_texte }}&nbsp;%</span>
                            <span class="stat-attenue">en tolérant les perturbations mineures ≤ 5 min)</span></p>
                         {% if s.evolution %}
                             <p>{{ bilan_dernier_mois|capitalize }} : <b>{{ s.evolution.dernier }}&nbsp;%</b>,
