@@ -37,7 +37,8 @@
             ignorant la perturbation subie par les voyageurs descendant à Lison. Notre indicateur
             compte tout train ayant subi un retard à un moment quelconque de son trajet, même s'il
             a été rattrapé ensuite — mais seulement les circulations avec un retard réellement
-            connu et confirmées arrivées à leur terminus. La ponctualité officielle évalue la
+            connu et confirmées arrivées à leur terminus (les autres sont listées dans « Arrivées
+            non confirmées »). La ponctualité officielle évalue la
             performance au terminus ; le taux de « circulations perturbées » reflète l'impact réel
             vécu tout au long de la ligne.
         </p>
@@ -129,7 +130,9 @@
             d'arrivée prévue. Ce retard max (et plus généralement toute valeur affichée pour un
             trajet, y compris dans l'onglet « Suivi d'un train ») correspond donc à la dernière
             prédiction connue avant cette disparition, pas à une confirmation réelle d'arrivée —
-            dans l'immense majorité des cas les deux se rejoignent, mais rien ne le garantit formellement.
+            dans l'immense majorité des cas les deux se rejoignent. Quand le train disparaît du
+            flux nettement avant son arrivée prévue, il n'est pas compté ici : il apparaît dans
+            « Arrivées non confirmées ».
         </p>
     </section>
 
@@ -211,7 +214,7 @@
         </p>
     </section>
 
-    <h3 class="aide-theme">3. Autres points utiles — rapports PDF quotidien/hebdomadaire/mensuel</h3>
+    <h3 class="aide-theme">3. Autres points utiles — rapports quotidien/hebdomadaire/mensuel (onglet Rapports et PDF)</h3>
 
     <section class="aide-section">
         <h4>« Circulations sur l'axe Paris ↔ Cherbourg »</h4>
@@ -257,32 +260,63 @@
     <section class="aide-section">
         <h4>Météo et Perturbations</h4>
         <p>
-            Moyennes météo (température, pluie, vent) et liste des perturbations SNCF en cours
-            sur l'axe Paris-Cherbourg pendant la période — sans traitement particulier, affichées
-            telles que publiées par les sources.
+            Météo : moyennes de température, pluie et vent sur la période.<br>
+            Perturbations : nombre d'alertes SNCF actives à un moment de la période, terminées
+            ou non. Le détail se déplie sous la carte, les plus récentes d'abord.
         </p>
-        <div class="aide-exemple">Rien à calculer ici — ces deux blocs sont les plus simples du rapport.</div>
+        <div class="aide-exemple">
+            → Affiché : « Perturbations : 4 alertes »<br>
+            Les alertes encore en cours sont dans l'onglet Perturbations.
+        </div>
         <p class="aide-utilite">
             Utile pour : vérifier si un pic de retard coïncide avec une cause probable
-            (mauvais temps, travaux signalés).
+            (mauvais temps, travaux, incident signalé).
         </p>
     </section>
 
     <section class="aide-section">
         <h4>Circulations annulées</h4>
         <p>
-            Nombre de trains entièrement annulés sur la période, parmi ceux qui desservent au
+            Nombre de circulations (un train, un jour donné) entièrement annulées sur la
+            période, parmi celles qui desservent au
             moins une des 11 gares de la ligne — invisibles de toutes les autres statistiques
             ci-dessus (un train annulé n'atteint jamais son terminus, donc jamais considéré
             comme « arrivé »).
         </p>
         <div class="aide-exemple">
-            → Affiché : « Circulations annulées sur la période (sur l'axe Paris-Cherbourg) : 2 (852610, 853430). »
+            → Affiché : « Circulations annulées : 3 (852610, 853430) »<br>
+            Un même train annulé deux jours compte pour 2 circulations. Quand le nombre de<br>
+            trains diffère, il est précisé à part : « Voir le détail (102 circulations, 83 trains) ».
         </div>
         <p class="aide-utilite">
             Utile pour : voir d'un coup d'œil si des trains ont été purement et simplement
             supprimés — une perturbation plus grave qu'un simple retard, mais invisible du
             reste du rapport.
+        </p>
+    </section>
+
+    <section class="aide-section">
+        <h4>Arrivées non confirmées</h4>
+        <p>
+            Trajets que le flux temps réel SNCF a cessé de suivre avant leur arrivée au terminus.
+            Leur arrivée n'a jamais pu être confirmée, ils ne sont donc comptés dans aucun autre
+            chiffre du rapport.
+        </p>
+        <div class="aide-exemple">
+            Le 08/10/2026, le 852344 annonce 250 min de retard à Lisieux, son terminus, puis<br>
+            disparaît du flux avant l'heure d'arrivée prévue.<br>
+            → Affiché : « Arrivées non confirmées : 1 », avec le détail : train, trajet,<br>
+            dernière gare vue, dernier retard connu, heure du dernier relevé.
+        </div>
+        <p class="aide-utilite">
+            Utile pour : ne pas passer à côté d'un gros incident absent du reste du rapport,
+            faute d'arrivée confirmée.
+        </p>
+        <p class="aide-pourquoi">
+            Le dernier retard connu est une prévision, pas un retard constaté. Ne sont pas
+            listés : les retards de moins de 5 min ; les trajets annulés, déjà dans
+            « Circulations annulées » ; les trains disparus du flux moins de 5 min avant leur
+            arrivée prévue — le cas le plus fréquent, ces trains sont presque sûrement arrivés.
         </p>
     </section>
 
@@ -346,8 +380,8 @@
             ne le concerne.
         </div>
         <p class="aide-utilite">
-            Utile pour : décider quand une mise à jour de la référence (bouton dédié, ou
-            manuellement) est vraiment nécessaire, plutôt que de réagir à chaque petite variation.
+            Utile pour : décider quand une mise à jour de la référence est vraiment nécessaire,
+            plutôt que de réagir à chaque petite variation.
         </p>
         <p class="aide-pourquoi">
             Les horaires SNCF publiés en ligne ne couvrent jamais que les ~151 prochains jours,
@@ -388,39 +422,6 @@
             arrêts et les mêmes horaires des deux côtés sont comptés en « renommé » — un service
             remplacé par un autre proche mais pas identique (quelques minutes d'écart) reste compté
             en disparu + nouveau distinct, pas noyé ici.
-        </p>
-    </section>
-
-    <section class="aide-section">
-        <h4>« Régénérer » et « Déployer vers la VPS » <span class="aide-sous-titre">(mettre à jour la référence — application desktop uniquement, absent de cette version web)</span></h4>
-        <p>
-            Deux boutons séparés, en deux étapes volontairement distinctes, disponibles
-            uniquement dans l'application desktop (Tkinter) — cette version web reste
-            volontairement en lecture seule tant qu'il n'y a pas d'authentification. « Régénérer »
-            télécharge l'horaire SNCF du jour et reconstruit la référence — sur ce PC uniquement,
-            sans rien changer côté VPS. « Déployer vers la VPS » envoie ensuite cette nouvelle
-            référence là où elle compte vraiment : la VPS, qui collecte les données en continu et
-            héberge cette même application web.
-        </p>
-        <div class="aide-exemple">
-            Avant l'envoi, une confirmation rappelle les deux versions en jeu :<br>
-            « Référentiel actuellement sur la VPS : 2026-07-19<br>
-            &nbsp;&nbsp;Référentiel local à déployer : 2026-08-04 »
-        </div>
-        <p class="aide-utilite">
-            Utile pour : mettre à jour la référence sans ligne de commande, tout en gardant la
-            main à chaque étape — rien ne part vers la VPS sans un clic de confirmation explicite.
-        </p>
-        <p class="aide-pourquoi">
-            Séparer « Régénérer » (local, sans conséquence) de « Déployer » (touche la collecte
-            et cette appli web, toutes deux en production sur la VPS) évite qu'une régénération
-            machinale ne modifie sans le vouloir ce qui tourne réellement. Une fois déployée, la
-            vérification GTFS est aussitôt relancée là-bas — sans ça, le seuil d'alerte resterait
-            basé sur l'ancienne référence jusqu'au prochain passage automatique (3h15) — et le
-            service web est redémarré automatiquement pour qu'il recharge la nouvelle référence
-            tout de suite : sans ce redémarrage, des champs comme « Sens »/« Heure théo. »
-            resteraient silencieusement basés sur l'ancienne version pour toute circulation ayant
-            changé.
         </p>
     </section>
 
