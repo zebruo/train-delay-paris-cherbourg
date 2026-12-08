@@ -47,9 +47,19 @@
 
     <p class="info">{{ rapport_texte_meteo }}</p>
     <p class="info">{{ rapport_texte_alertes }}</p>
+    {# Replié par défaut (2026-12-08, demande de l'utilisateur) : le tableau
+       toujours ouvert doublonnait l'onglet Perturbations. Gardé ici en
+       popover, comme les détails des cartes ci-dessus, parce qu'il ne
+       montre que les alertes de la période du rapport (Perturbations liste
+       tout l'historique). #}
     {% if lignes_alertes %}
-        <div class="zone-scroll zone-alertes-rapport">
-            {% include "_table_alertes.html" %}
+        <div class="detail-alertes-rapport">
+            <button type="button" class="bouton-detail" onclick="basculerDetailPerturbees(this)">
+                <span class="fleche">▶</span> Voir le détail ({{ lignes_alertes|length }} alerte{{ "s" if lignes_alertes|length > 1 else "" }})
+            </button>
+            <div class="zone-detail zone-detail-alertes" hidden>
+                {% include "_table_alertes.html" %}
+            </div>
         </div>
     {% endif %}
 

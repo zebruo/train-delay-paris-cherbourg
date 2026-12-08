@@ -3848,8 +3848,8 @@ def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
     # contexte de requête.
     resultat["lignes_alertes"] = lignes_alertes
     resultat["rapport_texte_alertes"] = (
-        f"Perturbations sur la période : {len(lignes_alertes)} alerte(s) active(s) "
-        "(détail ci-dessous)." if lignes_alertes else
+        f"Perturbations sur la période : {len(lignes_alertes)} alerte(s) active(s)."
+        if lignes_alertes else
         "Perturbations sur la période : aucune alerte connue."
     )
 
