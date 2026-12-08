@@ -102,15 +102,15 @@ const QUIZZ_QUESTIONS = [
             "<p>Même donnée brute, deux résultats différents — le train B, moins souvent relevé, pèse autant que A à chaque instant dans la courbe, alors qu'il pèse moins dans la moyenne à plat (2 relevés contre 3). Ce n'est pas un bug, ce sont deux définitions de « moyenne » différentes.</p>",
     },
     {
-        question: "Le flux temps réel SNCF confirme-t-il explicitement qu'un train est bien arrivé à son terminus ?",
+        question: "Le 852344 annonce 250 min de retard à Lisieux, son terminus, puis disparaît du flux temps réel SNCF avant son heure d'arrivée prévue. Où le retrouve-t-on dans le rapport ?",
         choix: [
-            "Oui, un statut « arrivé » est publié pour chaque train",
-            "Non — le trajet disparaît simplement du flux une fois terminé ; la dernière prédiction connue avant cette disparition est utilisée",
-            "Oui, mais seulement pour les grandes gares",
-            "Non, seuls les retards de plus de 30 min sont suivis jusqu'au bout",
+            "Dans « Retard max », avec 250 min, comme n'importe quel autre train",
+            "Uniquement dans « Arrivées non confirmées » : son arrivée n'a jamais été confirmée, il n'est compté dans aucun autre chiffre",
+            "Dans « Circulations annulées », puisqu'il n'a jamais atteint son terminus",
+            "Nulle part : un train sorti du flux est simplement ignoré",
         ],
         correct: 1,
-        explication: "Le flux temps réel SNCF ne confirme jamais explicitement l'arrivée d'un train : le trajet disparaît simplement du flux une fois terminé, souvent juste après l'heure d'arrivée prévue. Le retard max (et toute valeur affichée pour un trajet) correspond donc à la dernière prédiction connue avant cette disparition, pas à une confirmation réelle.",
+        explication: "Le flux SNCF ne confirme jamais explicitement l'arrivée d'un train : le trajet disparaît du flux, normalement juste après son arrivée. Le rapport ne compte que les trains vus dans le flux au moment de leur arrivée prévue au terminus, retard compris. Le 852344 a disparu avant : sans arrivée confirmée, il n'est compté ni dans les perturbations, ni dans le retard cumulé, ni dans le retard max. Il apparaît seulement dans « Arrivées non confirmées », et ses 250 min sont une prévision, pas un retard constaté. Ce n'est pas une annulation : le train a bien circulé. Un train qui disparaît moins de 5 min avant son arrivée prévue n'y est pas listé, car il est presque sûrement arrivé.",
     },
     {
         question: "Dans l'onglet Circulations, le chiffre de la colonne « Dép. » (retard au départ) apparaît en doré (jaune) pour une circulation. Que signifie cette couleur ?",
