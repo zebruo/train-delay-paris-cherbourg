@@ -39,7 +39,9 @@ from formatting import (
     calculer_retard_min,
     calculer_stats_bloc,
     choisir_variante,
+    circulations_non_confirmees,
     cle_circulation,
+    cles_circulations_annulees,
     construire_index_gare_heure,
     derniers_par_passage,
     derniers_par_passage_avec_date,
@@ -58,6 +60,7 @@ from formatting import (
     format_valeur,
     heures_disponibles_pour_trajet,
     informations_horaire_train,
+    lire_derniers_releves_sortants,
     load_calendrier,
     load_reference,
     resoudre_trains_pour_gare_heure,
@@ -3736,6 +3739,17 @@ def calculer_contexte_rapport_sql(connexion, nom_periode, maintenant_utc=None):
             evenements_df, debut_local, fin_local,
             reference_donnees["variantes"], reference_donnees["calendrier"],
         )
+        # Carte « Arrivées non confirmées » (toutes périodes, 2026-12-08) :
+        # trains sortis du flux avant leur terminus, absents de TOUTES les
+        # stats ci-dessus — purement additif, aucun chiffre existant ne
+        # change. Calcul partagé avec le PDF (formatting.py).
+        contexte["detail_non_confirmees"] = circulations_non_confirmees(
+            lire_derniers_releves_sortants(
+                connexion, debut_local.tz_convert("UTC"), fin_local.tz_convert("UTC"), maintenant_utc,
+            ),
+            reference_donnees["variantes"], reference_donnees["calendrier"], GARES_LIGNE,
+            cles_circulations_annulees(evenements_df), maintenant_utc,
+        )
     finally:
         connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
         connexion.execute("DROP TABLE IF EXISTS temp.derniers_complet_periode")
@@ -3825,6 +3839,7 @@ def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
             "tooltip_retard_max", "tooltip_pire_gare", "annulations",
             "detail_perturbees", "nb_significatives", "nb_annulees_sans_releve",
             "detail_retard_cumule", "nb_significatives_retard_cumule", "detail_annulations",
+            "detail_non_confirmees",
         )
     }
     resultat["rapport_periode_texte"] = texte_periode_rapport(nom_periode, ctx["debut_local"], ctx["fin_local"])

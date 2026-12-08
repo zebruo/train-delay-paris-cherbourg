@@ -196,5 +196,55 @@
                 <span class="pastille pastille-rouge">{{ annulations|join(", ") }}</span>
             {% endif %}
         </div>
+        {# Trains sortis du flux temps réel avant leur terminus (852344 du
+           08/10/2026) — absents de toutes les autres cartes, voir
+           formatting.circulations_non_confirmees (2026-12-08). Carte masquée
+           si la clé manque (cache disque écrit avant son ajout, rafraîchi
+           toutes les 15 min). #}
+        {% if detail_non_confirmees is defined %}
+            {% set nb_non_confirmees = detail_non_confirmees|length %}
+            <div class="stat">
+                <div class="stat-label">Arrivées non confirmées <span class="icone-info" title="Circulations que le flux temps réel SNCF a cessé de suivre avant leur arrivée (retardée) au terminus : leur arrivée n'a jamais pu être confirmée, elles ne sont donc comptées dans aucun autre chiffre de ce rapport. Le dernier retard connu est une prévision, pas un retard constaté. Retenues à partir de 5 min de retard sur une gare de la ligne ; annulations exclues (voir Circulations annulées).">ℹ</span></div>
+                <div class="stat-valeur">
+                    {% if nb_non_confirmees > 0 %}
+                        <span class="pastille pastille-rouge">{{ nb_non_confirmees }}</span>
+                    {% else %}
+                        0
+                    {% endif %}
+                </div>
+                {% if nb_non_confirmees %}
+                    <button type="button" class="bouton-detail" onclick="basculerDetailPerturbees(this)">
+                        <span class="fleche">▶</span> Voir le détail
+                        ({{ nb_non_confirmees }} circulation{{ "s" if nb_non_confirmees > 1 else "" }})
+                    </button>
+                    <div class="zone-detail zone-detail-large" hidden>
+                        <table class="detail-perturbees">
+                            <thead>
+                                <tr>
+                                    <th>Train</th>
+                                    <th>Trajet</th>
+                                    <th>Date</th>
+                                    <th>Dernière gare vue</th>
+                                    <th class="num">Dernier retard connu</th>
+                                    <th>Dernier relevé</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for d in detail_non_confirmees %}
+                                    <tr>
+                                        <td>{{ d.train }}</td>
+                                        <td>{{ d.trajet or "—" }}</td>
+                                        <td>{{ d.date }}</td>
+                                        <td>{{ d.derniere_gare }}</td>
+                                        <td class="num">{{ format_min_sans_zero(d.retard_connu) }} min</td>
+                                        <td>{{ d.dernier_releve }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
     {% endif %}
 {% endif %}

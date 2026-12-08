@@ -49,7 +49,8 @@ from matplotlib.transforms import blended_transform_factory
 
 from formatting import (
     LABEL_RETARD_MOYEN_ELEVE, PARIS_TZ, build_stop_names, build_trip_data, calculer_periode, calculer_retard_min,
-    choisir_variante, cle_circulation, derniers_par_passage, derniers_par_passage_avec_date, estimer_passage_reel,
+    choisir_variante, circulations_non_confirmees, cle_circulation, cles_circulations_annulees,
+    derniers_par_passage, lire_derniers_releves_sortants, derniers_par_passage_avec_date, estimer_passage_reel,
     format_gare, format_heure_avec_arret, format_min_sans_zero, format_numero_train,
     load_calendrier, load_reference, texte_categorie_maximale, texte_ecart_points, texte_periode_rapport,
     titre_dynamique_jour_heure,
@@ -69,6 +70,11 @@ SEUIL_FIABLE_MENSUEL = 10
 # usage réel, rapport n°39, 2026-08-28, 10 annulations le même jour — ce
 # cas précis tient déjà sur une ligne sans plafonnement, vérifié visuellement).
 SEUIL_TRAINS_ANNULES_AFFICHES = 10
+# Même filet pour « Arrivées non confirmées » (2026-12-08), plus bas car
+# chaque élément est plus long (« 852344 → 250 min » contre « 852344 ») :
+# 6 éléments touchaient déjà le bord droit de la page (hebdomadaire du
+# 30/11/2026, numéros à 4 et 6 chiffres mêlés).
+MAX_NON_CONFIRMEES_PDF = 4
 # Même seuil que SEUIL_RETARD_MOYEN (app_fastapi.py/viewer.py) — pas
 # d'import direct, même raisonnement que SEUIL_FIABLE_MENSUEL ci-dessus.
 # Sépare une perturbation "significative" (> 5 min à un moment du trajet)
@@ -395,6 +401,31 @@ def charger_donnees(borne_debut_utc, fin_utc):
     return df, alertes, evenements, variantes, calendrier, premiere_donnee
 
 
+def texte_arrivees_non_confirmees(evenements, variantes, calendrier, debut_utc, fin_utc, maintenant):
+    """Ligne « Arrivées non confirmées : 2 (852344 → 250 min, …). » sous
+    « Circulations annulées » (2026-12-08) : trains sortis du flux temps
+    réel avant leur terminus, comptés dans aucun autre chiffre du rapport.
+    Même calcul que la carte du site (formatting.circulations_non_
+    confirmees), sur sa propre connexion : charger_donnees ne lit que la
+    période, il faut ici tout l'historique de chaque circulation."""
+    connexion = sqlite3.connect(OBSERVATIONS_DB)
+    try:
+        lignes = lire_derniers_releves_sortants(connexion, debut_utc, fin_utc, maintenant)
+    finally:
+        connexion.close()
+    liste = circulations_non_confirmees(
+        lignes, variantes, calendrier, GARES_LIGNE, cles_circulations_annulees(evenements), maintenant,
+    )
+    if not liste:
+        return "Arrivées non confirmées : aucune."
+    elements = [f"{d['train']} → {format_min_sans_zero(d['retard_connu'])} min" for d in liste]
+    texte = ", ".join(elements[:MAX_NON_CONFIRMEES_PDF])
+    reste = len(elements) - MAX_NON_CONFIRMEES_PDF
+    if reste > 0:
+        texte += f" et {reste} autre{'s' if reste > 1 else ''}"
+    return f"Arrivées non confirmées : {len(liste)} ({texte})."
+
+
 def generer(nom_periode, maintenant=None):
     """maintenant : normalement laissé à None (l'heure réelle d'exécution)
     — surchargeable pour rééditer un rapport passé (ex: reconstituer
@@ -584,6 +615,9 @@ def generer(nom_periode, maintenant=None):
     # compte maintenant les circulations, le nombre de trains passe entre
     # parenthèses devant la liste des numéros.
     nb_trains_annules = len(noms_annulations)
+    texte_non_confirmees = texte_arrivees_non_confirmees(
+        evenements, variantes, calendrier, debut_utc, fin_utc, maintenant,
+    )
 
     # Météo : une valeur par (poll_time, gare) dans les données sources (une
     # requête par gare distincte, voir collect_realtime.py), mais répétée sur
@@ -873,7 +907,9 @@ def generer(nom_periode, maintenant=None):
     # dans un rendu réel (0.22 donnait 10.84pt, linespacing=1.8 donnait
     # ~14.5pt) puis mis à l'échelle pour un écart uniforme de 12pt partout
     # — validé sur mockup (4 options : 10.84/14.5/12.5/12pt), 2026-09-07.
-    lignes_detail = [l for l in [ligne2, texte_pire_gare] if l] + [texte_meteo, texte_alertes, texte_annulations]
+    lignes_detail = [l for l in [ligne2, texte_pire_gare] if l] + [
+        texte_meteo, texte_alertes, texte_annulations, texte_non_confirmees,
+    ]
     ax_stats.text(0, 0.684, "\n".join(lignes_detail), fontsize=8, color="#555", va="top", ha="left", linespacing=1.5)
     ax_stats.set_xlim(0, 1)
     ax_stats.set_ylim(0, 1)

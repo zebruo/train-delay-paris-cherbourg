@@ -747,6 +747,9 @@ def _distance_circulaire(a, b):
 # Format « jour/mois » (ex. "17/10") partagé par les bornes de variante et la
 # comparaison avec la date du jour (alerte SonarQube S1192, 2026-12-04).
 FORMAT_JOUR_MOIS = "%d/%m"
+# Format « jour/mois/année » (ex. "17/10/2026"), même raison (S1192,
+# 2026-12-08).
+FORMAT_DATE_COMPLETE = "%d/%m/%Y"
 
 
 def _jours_semaine_actifs(service_id, calendrier):
@@ -1016,8 +1019,8 @@ def _duree_plage_jours(date_min, date_max):
     glissante ~151 jours du GTFS), donc date_max « avant » date_min dans
     l'année signifie qu'elle franchit un 31/12. Année 2000 (bissextile)
     arbitraire, juste pour que le 29/02 reste une date valide."""
-    debut = datetime.strptime(f"{date_min}/2000", "%d/%m/%Y")
-    fin = datetime.strptime(f"{date_max}/2000", "%d/%m/%Y")
+    debut = datetime.strptime(f"{date_min}/2000", FORMAT_DATE_COMPLETE)
+    fin = datetime.strptime(f"{date_max}/2000", FORMAT_DATE_COMPLETE)
     if fin < debut:
         fin = fin.replace(year=2001)
     return (fin - debut).days
@@ -1184,3 +1187,158 @@ def informations_horaire_train(train, gare_depart, heure_hhmm, destination, inde
     duree = f"{duree_min // 60}h{duree_min % 60:02d}"
     jours_texte = ", ".join(JOURS_ABREGES[j] for j in sorted(jours))
     return heure_arrivee, duree, jours_texte
+
+
+# ---------------------------------------------------------------------------
+# Arrivées non confirmées (onglet Rapports + rapport PDF, 2026-12-08)
+# ---------------------------------------------------------------------------
+# Circulations que le rapport ne peut PAS compter : le train a disparu du
+# flux temps réel GTFS-RT avant l'heure (retardée) de son terminus, son
+# arrivée n'est donc jamais confirmée (circulation_est_arrivee) et il est
+# exclu de toutes les stats — 852344 du 08/10/2026, 250 min, invisible du
+# rapport alors que c'était le pire retard de la journée. Affichées À PART,
+# sans modifier aucun chiffre existant (plan du 2026-10-09, décisions D1-D5
+# de l'utilisateur). Source unique pour le site (app_fastapi.py) et le PDF
+# (generer_rapport.py) : mêmes circulations par construction.
+
+# D1 : retard connu minimal pour être listée (~la moitié des cas sont de
+# petits retards de 5-10 min, sans intérêt en dessous).
+SEUIL_NON_CONFIRMEE_MIN = 5
+# Une circulation encore vue il y a moins de 30 min peut toujours être dans
+# le flux (« bord de fenêtre », ~25 cas sur 64 dans analyse_sans_terminus.py)
+# : pas encore « sortie du flux ».
+DELAI_SORTIE_FLUX = pd.Timedelta(minutes=30)
+# Tous les relevés d'une circulation tiennent largement dans 1 jour avant le
+# début / après la fin de la période : borne la lecture SQL de l'historique
+# complet de chaque circulation candidate.
+MARGE_HISTORIQUE_CIRCULATION = pd.Timedelta(days=1)
+
+# Pour les circulations dont le DERNIER relevé (tout l'historique, pas
+# seulement la période) tombe dans [debut, fin) : dernier relevé par
+# (trip_id, start_date, gare). Retard = pire de l'arrivée et du départ,
+# comme _EXPR_RETARD_S (app_fastapi.py) et calculer_retard_min ci-dessus.
+_SQL_DERNIERS_RELEVES_SORTANTS = """
+WITH fenetre AS (
+    SELECT trip_id, start_date, gare, poll_time,
+           ROUND(MAX(COALESCE(arrival_delay_s, departure_delay_s),
+                     COALESCE(departure_delay_s, arrival_delay_s)) / 60.0, 1) AS retard_min
+    FROM observations
+    WHERE poll_time >= ? AND poll_time < ?
+      AND (arrival_delay_s IS NOT NULL OR departure_delay_s IS NOT NULL)
+),
+cles AS (
+    SELECT trip_id, start_date FROM fenetre
+    GROUP BY trip_id, start_date
+    HAVING MAX(poll_time) >= ? AND MAX(poll_time) < ?
+),
+avec_rang AS (
+    SELECT f.trip_id, f.start_date, f.gare, f.poll_time, f.retard_min,
+           ROW_NUMBER() OVER (
+               PARTITION BY f.trip_id, f.start_date, f.gare ORDER BY f.poll_time DESC
+           ) AS rn
+    FROM fenetre f JOIN cles c ON c.trip_id = f.trip_id AND c.start_date = f.start_date
+)
+SELECT trip_id, start_date, gare, poll_time, retard_min FROM avec_rang WHERE rn = 1
+"""
+
+
+def lire_derniers_releves_sortants(connexion, debut_utc, fin_utc, maintenant_utc):
+    """Lignes (trip_id, start_date, gare, poll_time, retard_min) des
+    circulations dont le dernier relevé tombe dans [debut_utc, fin_utc) —
+    entrée de circulations_non_confirmees. Rattachement à la période du
+    DERNIER relevé (D4) : un train qui roule encore à 02h00 relève du
+    rapport suivant (piège du 3327 du 30/09, du 3301 du lundi), et chaque
+    circulation n'apparaît que dans un seul rapport quotidien. Lecture
+    bornée à maintenant_utc : rééditer un rapport passé
+    (generer(maintenant=...)) ne voit pas les relevés postérieurs."""
+    borne_basse = debut_utc - MARGE_HISTORIQUE_CIRCULATION
+    borne_haute = min(fin_utc + MARGE_HISTORIQUE_CIRCULATION, maintenant_utc)
+    return connexion.execute(
+        _SQL_DERNIERS_RELEVES_SORTANTS,
+        (borne_basse.isoformat(), borne_haute.isoformat(), debut_utc.isoformat(), fin_utc.isoformat()),
+    ).fetchall()
+
+
+def _terminus_atteint(circ, variante, start_date, dernier_poll):
+    """Même règle que circulation_est_arrivee (generer_rapport.py) et
+    _materialiser_circulations_arrivees_periode (app_fastapi.py) — passage
+    estimé au terminus (dernier retard connu) au plus tard au dernier
+    relevé — mais sur TOUT l'historique de la circulation, pas seulement la
+    période du rapport."""
+    terminus = variante["gares"][-1]
+    ligne_terminus = next((l for l in circ if l[0] == terminus), None)
+    if ligne_terminus is None:
+        return False
+    heure_terminus = dict(zip(variante["gares"], variante["horaires"])).get(terminus)
+    passage_estime = estimer_passage_reel(heure_terminus, start_date, ligne_terminus[2])
+    return passage_estime is not None and passage_estime <= dernier_poll
+
+
+def _derniere_gare_vue(circ, variante):
+    """Gare la plus avancée du trajet théorique ayant au moins un relevé —
+    le terminus lui-même (852344) ou une gare avant (852016/852028/852042,
+    Caen → Rouen RD jamais observé, 13/09). Repli (relevés tous hors du
+    trajet théorique) : la gare du relevé le plus récent."""
+    gares_vues = {l[0] for l in circ}
+    for gare in reversed(variante["gares"]):
+        if gare in gares_vues:
+            return gare
+    return max(circ, key=lambda l: l[1])[0]
+
+
+def circulations_non_confirmees(lignes, variantes, calendrier, gares_ligne, cles_annulees, maintenant_utc):
+    """Liste (dicts, dernier relevé le plus récent d'abord) des circulations
+    « Arrivées non confirmées » parmi lignes (lire_derniers_releves_
+    sortants) : retard connu sur une des gares de la ligne, pas annulées
+    (déjà dans « Circulations annulées »), terminus jamais confirmé atteint,
+    dernier relevé vieux d'au moins DELAI_SORTIE_FLUX, retard connu >=
+    SEUIL_NON_CONFIRMEE_MIN. Retard connu = max des derniers retards connus
+    sur les gares de la ligne (D5). cles_annulees : ensemble de (trip_id,
+    start_date) en chaînes. Valeurs du dict sérialisables en JSON (cache
+    disque des rapports, rafraichir_caches_historique.py)."""
+    par_circulation = {}
+    for trip_id, start_date, gare, poll_time, retard_min in lignes:
+        par_circulation.setdefault((trip_id, str(start_date)), []).append(
+            (gare, pd.Timestamp(poll_time), retard_min)
+        )
+    limite = maintenant_utc - DELAI_SORTIE_FLUX
+    resultat = []
+    for (trip_id, start_date), circ in par_circulation.items():
+        if (trip_id, start_date) in cles_annulees:
+            continue
+        retards_ligne = [l[2] for l in circ if l[0] in gares_ligne and l[2] is not None]
+        if not retards_ligne or max(retards_ligne) < SEUIL_NON_CONFIRMEE_MIN:
+            continue
+        dernier_poll = max(l[1] for l in circ)
+        if dernier_poll > limite:
+            continue
+        variante = choisir_variante(variantes, calendrier, trip_id, start_date)
+        # Sans horaire théorique (train absent du référentiel actuel), on ne
+        # sait pas s'il aurait dû arriver : exclu plutôt que listé comme
+        # « sorti du flux » — test du 2026-12-08 sur l'historique, une
+        # dizaine de trajets vides par jour en octobre, tous dus à la dérive
+        # du référentiel (anciens horaires non conservés).
+        if not variante or _terminus_atteint(circ, variante, start_date, dernier_poll):
+            continue
+        resultat.append({
+            "train": format_numero_train(trip_id.split(":")[0]),
+            "date": datetime.strptime(start_date, "%Y%m%d").strftime(FORMAT_DATE_COMPLETE),
+            "trajet": trajet_origine_destination(trip_id, variantes),
+            "derniere_gare": format_gare(_derniere_gare_vue(circ, variante)),
+            "retard_connu": max(retards_ligne),
+            "dernier_releve": dernier_poll.tz_convert(PARIS_TZ).strftime("%d/%m %Hh%M"),
+            "_tri": dernier_poll.isoformat(),
+        })
+    resultat.sort(key=lambda d: d["_tri"], reverse=True)
+    for d in resultat:
+        del d["_tri"]
+    return resultat
+
+
+def cles_circulations_annulees(evenements):
+    """(trip_id, start_date) des circulations avec un événement
+    "trajet_annule" (perturbations_detectees.csv), toutes dates — même
+    ensemble que filtrer_periode_arrivees (generer_rapport.py) et
+    _materialiser_circulations_annulees (app_fastapi.py)."""
+    annulations = evenements[evenements["type"] == "trajet_annule"]
+    return set(zip(annulations["trip_id"], annulations["start_date"].astype(str)))
