@@ -19,7 +19,10 @@ contrairement à la VPS (serveur public).
   - `collect_realtime.py` (toutes les 5 min) : interroge le flux GTFS-RT SNCF, enrichit chaque relevé avec la météo réelle de la gare (Météo-France, réseau RADOME/ETENDU — repli automatique sur Open-Meteo en cas d'échec/absence de clé) et écrit dans `observations.db` (SQLite, écritures atomiques, colonnes typées). Détecte aussi les annulations/arrêts supprimés (`perturbations.py`, écrit `perturbations_detectees.csv`) — pour chaque annulation réellement nouvelle, récupère sa cause via l'API SNCF (Navitia, `navitia.py`, voir `SNCF_API_TOKEN` plus bas).
   - `collect_alertes.py` (toutes les heures) : perturbations/travaux signalés, écrit `alertes.csv`.
   - `verifier_gtfs.py` (03:15) : compare le référentiel local aux horaires théoriques publiés par la SNCF, détecte quand `reference_paris_cherbourg.csv` devient obsolète.
-  - `rafraichir_caches_historique.py` (toutes les ~15 min) : précalcule le résultat des onglets Graphique ("tout l'historique") et Par jour/heure pour la combinaison de filtres par défaut (la plus consultée), dans une table dédiée d'`observations.db` — évite de rescanner toute la base à chaque requête.
+  - `rafraichir_caches_historique.py` (toutes les ~15 min) : précalcule les résultats les plus coûteux, chacun dans une table dédiée d'`observations.db`, pour éviter de rescanner toute la base à chaque requête :
+    - les onglets Graphique (« tout l'historique ») et Par jour/heure, pour la combinaison de filtres par défaut ;
+    - les Rapports hebdomadaire et mensuel ;
+    - la barre de stats globale.
   - `app_fastapi.py` tourne en continu (`systemd`, `train-delay.service`) derrière nginx + HTTPS (Let's Encrypt), lit directement `observations.db` — pas de rapatriement réseau, la collecte et l'appli sont sur la même machine.
 - **Raspberry Pi** — ne collecte plus (`collect_realtime.py`/`collect_alertes.py` retirés de son cron, plus présents du tout sur le Pi depuis le nettoyage du 2026-08-16) ; reste allumé uniquement comme relais vers le NAS (même IP privée que lui, contrairement à la VPS, serveur public). Deux Raspberry Pi, un seul actif à la fois (l'autre garde les mêmes lignes commentées dans son crontab, prêt à reprendre le relais) :
   - **Pi 4** (`PI4_HOST`) — source active de production depuis le 2026-09-07 : `executer_rapport_pi.sh` quotidien (03:30), hebdomadaire (03:35 le lundi), mensuel (03:40 le 1er du mois), `sauvegarder_observations_nas.sh` (03:45). Bascule décidée après un blocage du Pi 2 le 2026-09-04 (`rsync observations.db` resté figé, insensible à `kill -9`, résolu seulement par un redémarrage complet) — le Pi 4 (3,7 Go de RAM, contre ~942 Mo au Pi 2) prenait déjà seul le rapport mensuel en charge depuis le 2026-09-01 pour la même raison de RAM.
@@ -27,6 +30,7 @@ contrairement à la VPS (serveur public).
   - `executer_rapport_pi.sh` rapatrie d'abord `observations.db`/`alertes.csv` depuis la VPS par rsync, génère le rapport (`generer_rapport.py`), puis l'envoie au NAS (`envoyer_rapport_nas_pi.sh`) et pousse une copie à nom fixe (toujours écrasée, pas d'historique) vers la VPS (`envoyer_rapport_vps_pi.sh`) pour le bouton de téléchargement de l'onglet "Rapports" — seule exception au sens de circulation habituel (VPS -> Pi), la VPS ne pouvant pas atteindre le Pi/NAS elle-même. Ne garde localement que les 10 PDF les plus récents par période (le NAS et la VPS conservent chacun leur propre copie complète).
   - `sauvegarder_observations_nas.sh` (quotidien 03:45, indépendant de la génération de rapport) : sauvegarde datée d'`observations.db` (rapatrié depuis la VPS) vers le NAS, ne garde que les 3 sauvegardes les plus récentes.
 - **PC** — `viewer.py` (Tkinter, **plus maintenu depuis le 2026-12-04** : conservé tel quel, sans corrections ni nouvelles fonctionnalités) : rapatrie `observations.db` depuis la VPS par rsync (bouton "Rafraîchir depuis la VPS"), même fonctionnalités que l'appli web plus l'onglet "Guide statistiques" et les actions qui écrivent sur la VPS (boutons de l'onglet "Vérification GTFS"). `app_fastapi.py` peut aussi tourner en local sur le PC (utile pour tester une modification avant de la déployer, ou en secours hors-ligne) — il lit alors la copie locale d'`observations.db`, elle aussi rapatriée par `viewer.py`, sans se rafraîchir tout seul.
+  - `vps_control.py` (PC) — met le projet en sommeil ou le réveille (site, crons de la VPS et du Pi 4, page « Ce site n'est plus maintenu »), de façon réversible.
 - **NAS** — destination des rapports PDF, et depuis le 2026-08-15 d'une sauvegarde quotidienne d'`observations.db` (voir `sauvegarder_observations_nas.sh` ci-dessus, 3 sauvegardes les plus récentes conservées). L'ancien historique CSV collecté par le Pi jusqu'au 2026-08-14 (`observations.csv`/`alertes.csv`/`backups/`) reste archivé séparément, figé à cette date (`backup_local.sh`/`backup_to_nas.sh`, retirés du cron, supprimés depuis).
 
 ## Fonctionnalités
@@ -47,7 +51,14 @@ Propre à `viewer.py` (plus maintenu depuis le 2026-12-04) :
 
 Propre à l'appli web :
 
-- **Rapports** — même contenu que les rapports PDF ci-dessous (quotidien/hebdomadaire/mensuel : stats, météo, alertes, Top 5 des circulations les plus perturbées ou graphiques mensuels selon la période), recalculé en direct en SQL plutôt que généré à l'avance — périmètre fixe (11 gares de la ligne, comme le PDF), pas de filtre Gare/Train/Sens. Un bouton télécharge le vrai PDF de la période affichée (dernière version poussée par le Pi, voir plus haut). Quotidien/hebdomadaire (jamais mensuel) : la stat « Circulations perturbées » se déplie en un tableau détaillé, une ligne par circulation triée par retard décroissant.
+- **Rapports** — même contenu que les rapports PDF ci-dessous (quotidien/hebdomadaire/mensuel : stats, météo, Top 5 des circulations les plus perturbées ou graphiques mensuels selon la période), recalculé en direct en SQL plutôt que généré à l'avance. Le périmètre est fixe (11 gares de la ligne, comme le PDF), sans filtre Gare/Train/Sens. Un bouton télécharge le vrai PDF de la période affichée (dernière version poussée par le Pi, voir plus haut). Cartes avec détail dépliable :
+  - « Circulations perturbées » et « Retard cumulé » : quotidien/hebdomadaire seulement, jamais mensuel ;
+  - « Circulations annulées » : comptées en circulations (train + date) ;
+  - « Perturbations » : alertes SNCF actives à un moment de la période ;
+  - « Arrivées non confirmées » : trains sortis du flux temps réel avant leur arrivée au terminus, exclus de tous les autres chiffres ; tolérance de 5 min avant l'arrivée prévue.
+
+  Ces trois dernières cartes ont aussi une ligne dans le PDF.
+- **Aide « Comment lire les statistiques »** — fenêtre ouverte depuis l'en-tête (`templates/_dialogue_aide.html`) : ce que veut dire chaque chiffre, avec un exemple, pour l'appli comme pour les rapports.
 
 Propre à la section mobile (`/mobile`) :
 
