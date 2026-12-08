@@ -120,7 +120,10 @@ def lignes_alerte_pdf(gares, texte):
     (« Lisieux , Heurt d'un sanglier »), et le préfixe « Train 851024 — »
     quand le titre commence déjà par ce numéro (« 851024 du 08/12 : Train
     court ») — les deux repérés sur le rapport du 08/12/2026."""
-    texte = re.sub(r"\s+([,.])", r"\1", str(texte))
+    # Même nettoyage que collect_alertes.nettoyer_texte (replace plutôt
+    # qu'une regex \s+([,.]), SonarQube S8786), pour les alertes enregistrées
+    # avant qu'il n'existe.
+    texte = " ".join(str(texte).split()).replace(" ,", ",").replace(" .", ".")
     numero = re.match(r"Trains? (\d+)", str(gares))
     if numero and texte.startswith(numero.group(1)):
         ligne = f"⚠ {texte}"

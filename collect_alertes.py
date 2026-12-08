@@ -122,7 +122,10 @@ def nettoyer_texte(texte):
     # Les textes SNCF laissent parfois une espace avant la ponctuation
     # (« Lisieux , Heurt d'un sanglier », « secteur de Lisieux . Nos
     # équipes », 2026-12-07) — retirée ici, une fois pour toutes (PDF et site).
-    return re.sub(r"\s+([,.])", r"\1", " ".join(sans_balises.split()))
+    # Simple replace plutôt qu'une regex \s+([,.]) (retour arrière
+    # quadratique, SonarQube S8786) : les espaces sont déjà réduites à une
+    # seule par le join/split.
+    return " ".join(sans_balises.split()).replace(" ,", ",").replace(" .", ".")
 
 
 def formater_horodatage(ts):
