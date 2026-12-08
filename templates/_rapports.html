@@ -43,25 +43,31 @@
 
     <div class="grille-stats-rapport">
         {% include "_stats.html" %}
+        {# Carte « Perturbations » dans la grille, à côté de « Circulations
+           annulées » (2026-12-08, demande de l'utilisateur) — remplace la
+           phrase « Perturbations sur la période : N alertes » et son bouton
+           centré sous la météo. Détail replié par défaut en popover (le
+           tableau toujours ouvert doublonnait l'onglet Perturbations) mais
+           gardé ici : il ne montre que les alertes de la période du rapport,
+           Perturbations liste tout l'historique. Affichée même sans relevé
+           exploitable sur la période (stats vide) : les alertes n'en
+           dépendent pas. #}
+        {% set nb_alertes = lignes_alertes|length %}
+        <div class="stat">
+            <div class="stat-label">Perturbations <span class="icone-info" title="Alertes SNCF (incidents, travaux, heurts d'animaux…) actives à un moment de la période, terminées ou non. Les alertes en cours sont dans l'onglet Perturbations.">ℹ</span></div>
+            <div class="stat-valeur">{{ nb_alertes }} alerte{{ "s" if nb_alertes > 1 else "" }}</div>
+            {% if nb_alertes %}
+                <button type="button" class="bouton-detail" onclick="basculerDetailPerturbees(this)">
+                    <span class="fleche">▶</span> Voir le détail ({{ nb_alertes }} alerte{{ "s" if nb_alertes > 1 else "" }})
+                </button>
+                <div class="zone-detail zone-detail-alertes" hidden>
+                    {% include "_table_alertes.html" %}
+                </div>
+            {% endif %}
+        </div>
     </div>
 
     <p class="info">{{ rapport_texte_meteo }}</p>
-    <p class="info">{{ rapport_texte_alertes }}</p>
-    {# Replié par défaut (2026-12-08, demande de l'utilisateur) : le tableau
-       toujours ouvert doublonnait l'onglet Perturbations. Gardé ici en
-       popover, comme les détails des cartes ci-dessus, parce qu'il ne
-       montre que les alertes de la période du rapport (Perturbations liste
-       tout l'historique). #}
-    {% if lignes_alertes %}
-        <div class="detail-alertes-rapport">
-            <button type="button" class="bouton-detail" onclick="basculerDetailPerturbees(this)">
-                <span class="fleche">▶</span> Voir le détail ({{ lignes_alertes|length }} alerte{{ "s" if lignes_alertes|length > 1 else "" }})
-            </button>
-            <div class="zone-detail zone-detail-alertes" hidden>
-                {% include "_table_alertes.html" %}
-            </div>
-        </div>
-    {% endif %}
 
     {% if rapport_mensuel %}
         {% if rapport_moyenne_mois is not none %}

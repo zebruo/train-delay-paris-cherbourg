@@ -3792,19 +3792,6 @@ def _construire_lignes_alertes(df, avec_actif=False):
     return lignes
 
 
-def texte_alertes_periode(n_alertes):
-    """Résumé des alertes sous la météo, onglet Rapports. Sans « active(s) »
-    (2026-12-08) : on compte les alertes actives à un moment de la période,
-    pas celles en cours maintenant — le mot laissait croire au second sens
-    (celui de l'onglet Perturbations). Fonction à part pour garder
-    calculer_contexte_rapport_pour_affichage sous la limite de complexité
-    cognitive de SonarQube (S3776)."""
-    if not n_alertes:
-        return "Perturbations sur la période : aucune alerte connue."
-    pluriel = "s" if n_alertes > 1 else ""
-    return f"Perturbations sur la période : {n_alertes} alerte{pluriel}."
-
-
 def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
     """Reformate calculer_contexte_rapport_sql_avec_cache pour l'affichage
     (texte, JSON Plotly) — séparé du calcul lui-même pour garder celui-ci
@@ -3863,8 +3850,9 @@ def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
     # d'alertes quasi identique, dupliqué). Aucun risque de collision : les
     # deux vues sont mutuellement exclusives, jamais mergées dans le même
     # contexte de requête.
+    # Affichées en carte « Perturbations » dans la grille des stats
+    # (_rapports.html), plus en phrase sous la météo (2026-12-08).
     resultat["lignes_alertes"] = lignes_alertes
-    resultat["rapport_texte_alertes"] = texte_alertes_periode(len(lignes_alertes))
 
     if nom_periode == "mensuel":
         pct_par_jour, cumule_par_jour_h = ctx["graph_pct_jour"], ctx["graph_cumule_jour"]

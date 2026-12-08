@@ -1425,20 +1425,6 @@ garder la colonne Alerte lisible (même largeur max que .zone-detail). */
     width: min(1050px, 92vw);
 }
 
-/* Bouton centré sous la ligne « Perturbations sur la période », comme les
-lignes .info au-dessus ; le popover reste aligné à gauche (positionné en JS). */
-.detail-alertes-rapport {
-    text-align: center;
-}
-
-.detail-alertes-rapport .bouton-detail {
-    display: inline-flex;  /* flex par défaut (bloc) : ignorerait text-align */
-}
-
-.detail-alertes-rapport .zone-detail {
-    text-align: left;
-}
-
 /* Top 5 (quotidien/hebdomadaire) : une carte par circulation, chacune sur
 toute la largeur (1 colonne, empilées) — demande explicite de l'utilisateur,
 2026-08-17, même disposition en pleine largeur que #train-plot (Suivi d'un
