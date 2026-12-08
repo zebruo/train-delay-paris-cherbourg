@@ -60,7 +60,7 @@
             </label>
         </div>
         <h1>{{ titre_app }}</h1>
-        <div id="controles">
+        <div id="controles" {% if vue in ("bilan", "quizz") %}style="display:none"{% endif %}>
             <label class="controle-case">
                 <input type="checkbox" id="auto-refresh" checked>
                 Rafraîchissement automatique (5 min)
@@ -475,6 +475,12 @@
             // lorsqu'ils ne les utilisent pas, ex: Travaux/Vérification
             // GTFS — coexistence assumée, pas une incohérence à corriger).
             document.getElementById("filtres").style.display = ["rapports", "quizz", "bilan"].includes(vue) ? "none" : "";
+            // Barre « Rafraîchissement automatique / Réinitialiser / état de
+            // la collecte / % de relevés à l'heure » : sans objet sur Bilan
+            // (mois clos, figés, exclu du rafraîchissement automatique) et
+            // Quizz (contenu statique) — masquée, demande de l'utilisateur,
+            // 2026-12-09.
+            document.getElementById("controles").style.display = ["bilan", "quizz"].includes(vue) ? "none" : "";
             document.getElementById("case-limiter-ligne").style.display = vue === "train" ? "none" : "";
             document.getElementById("case-limiter-retard").style.display =
                 vue === "train" || vue === "graphique" || vue === "jour_heure" ? "none" : "";
