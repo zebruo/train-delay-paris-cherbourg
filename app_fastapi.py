@@ -734,7 +734,12 @@ def _connecteur_frise(xs, connecteur, entrant, vers_la_gauche):
     x_gare = xs[index_gare]
     angle = math.radians(10)
     signe = -1 if vers_la_gauche else 1
-    rayon_point, longueur = 13, 65
+    # rayon_point : distance au centre de la gare où commence la flèche. 7 =
+    # bord du point (rayon 5 + contour), la pointe le touche presque ; à 13
+    # (valeur reprise de viewer.py, où le point était plus gros) un vide
+    # séparait la flèche du point (repéré par l'utilisateur, 2026-12-08,
+    # variante A de la maquette : angle de 10° conservé).
+    rayon_point, longueur = 7, 65
     x_bord = x_gare + signe * rayon_point * math.cos(angle)
     y_bord = FRISE_Y_LIGNE - rayon_point * math.sin(angle)
     x_bout = x_gare + signe * longueur * math.cos(angle)
