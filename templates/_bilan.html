@@ -1,0 +1,96 @@
+{# Onglet Bilan : fiabilité de chaque gare de la frise, par sens, sur tous
+   les mois clos (calculer_contexte_bilan, app_fastapi.py). Une pastille par
+   sens et par gare (couleur + %, sans flèche d'évolution : deux signaux
+   contradictoires sur une même pastille étaient peu parlants, demande de
+   l'utilisateur, 2026-12-08) ; l'évolution du dernier mois est dite en mots,
+   sous le titre et dans le détail de la gare choisie. #}
+<section class="bilan">
+{% if bilan_vide %}
+    <p class="info">Le bilan n'est pas encore disponible : il est calculé après la clôture de chaque mois.</p>
+{% else %}
+    <h2 class="bilan-titre">{{ bilan_titre }}</h2>
+    <p class="bilan-sous-titre">
+        Part des passages en gare avec plus de 5 min de retard · {{ bilan_periode }} · mois clos uniquement ·
+        cliquer sur une gare pour le détail
+    </p>
+    {% if bilan_precedent_mois %}
+        <p class="bilan-alerte {% if not bilan_degradations %}bilan-alerte-calme{% endif %}">
+            {% if bilan_degradations %}
+                En {{ bilan_dernier_mois }}, ça se dégrade {{ bilan_degradations|join(" ; ") }}.
+                Partout ailleurs, c'est stable ou en mieux.
+            {% else %}
+                En {{ bilan_dernier_mois }}, aucune gare ne se dégrade par rapport à {{ bilan_precedent_mois }}.
+            {% endif %}
+        </p>
+    {% endif %}
+
+    <p class="bilan-sens">Vers Cherbourg →</p>
+    <div class="bilan-entetes"><span></span><span></span><span>Vers Cherbourg ↓</span><span>Vers Paris ↑</span></div>
+    <div class="bilan-frise">
+        {% for g in bilan_gares %}
+            <button type="button" class="bilan-gare {% if loop.index0 == bilan_gare_choisie %}choisie{% endif %}"
+                    data-i="{{ loop.index0 }}" onclick="choisirGareBilan(this)" onmouseenter="survolerGareBilan(this)">
+                {% for cle in ("vc", "vp") %}
+                    <span class="bilan-val bilan-{{ cle }} bilan-{{ g[cle].niveau }}"
+                          title="{{ g[cle].passages }} passages {{ 'vers Cherbourg' if cle == 'vc' else 'vers Paris' }}">
+                        <b>{% if g[cle].pct is not none %}{{ g[cle].pct }}&nbsp;%{% else %}–{% endif %}</b>
+                    </span>
+                    {% if cle == "vc" %}
+                        <span class="bilan-point"></span>
+                        <span class="bilan-nom">{{ g.nom_court }}</span>
+                    {% endif %}
+                {% endfor %}
+            </button>
+        {% endfor %}
+    </div>
+    <p class="bilan-sens bilan-sens-bas">← Vers Paris</p>
+
+    <div class="bilan-legende">
+        <span><i class="bilan-vert"></i>{{ bilan_seuils[0] }}&nbsp;% ou moins</span>
+        <span><i class="bilan-orange"></i>{{ bilan_seuils[0] + 1 }} à {{ bilan_seuils[1] }}&nbsp;%</span>
+        <span><i class="bilan-rouge"></i>plus de {{ bilan_seuils[1] }}&nbsp;%</span>
+    </div>
+
+    {% for g in bilan_gares %}
+        <div class="bilan-detail" data-i="{{ loop.index0 }}" {% if loop.index0 != bilan_gare_choisie %}hidden{% endif %}>
+            <h3>{{ g.nom }} <span>· mois par mois</span></h3>
+            {% for cle, sens in (("vc", "Vers Cherbourg"), ("vp", "Vers Paris")) %}
+                {% set s = g[cle] %}
+                <div class="bilan-bloc">
+                    <h4>{{ sens }}</h4>
+                    {% if s.passages %}
+                        <p><b>{{ s.pct }}&nbsp;%</b> des {{ "{:,}".format(s.passages).replace(",", " ") }} passages ont plus de 5 min de retard,
+                           <b>{{ s.pct_1 }}&nbsp;%</b> au moins une minute.</p>
+                        {% if s.evolution %}
+                            <p>{{ bilan_dernier_mois|capitalize }} : <b>{{ s.evolution.dernier }}&nbsp;%</b>,
+                               {% if s.evolution.tendance == "hausse" %}<span class="bilan-hausse">en hausse</span>
+                               {%- elif s.evolution.tendance == "baisse" %}en baisse
+                               {%- else %}stable{% endif %}
+                               par rapport à {{ bilan_precedent_mois }} ({{ s.evolution.precedent }}&nbsp;%).</p>
+                        {% endif %}
+                        {% for m in s.mois %}
+                            <div class="bilan-mois">
+                                <span>{{ m.libelle }}</span>
+                                <div><div class="bilan-barre bilan-{{ m.niveau }}" style="width:{{ m.largeur }}%"></div></div>
+                                <span>{% if m.pct is not none %}{{ m.pct }}&nbsp;%{% else %}–{% endif %}</span>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="info">Aucun passage dans ce sens.</p>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+
+    <p class="bilan-note">
+        Passage = un train à une gare un jour donné ; on garde son dernier retard connu, le pire entre l'arrivée
+        et le départ. Le sens est celui du train sur l'axe ; les trains qui ne touchent qu'une gare de la ligne
+        (ex : Caen → Coutances) sont écartés, comme les circulations annulées. Une gare proche de l'origine paraît
+        plus fiable qu'une gare proche du terminus : le retard s'accumule le long du trajet. Chaque mois est figé
+        à sa clôture et ne compte que les circulations à l'arrivée confirmée, comme les rapports
+        {%- if bilan_mois_sans_filtre %} — sauf {{ bilan_mois_sans_filtre }}, calculés après coup sans ce filtre
+        (le référentiel horaire de l'époque n'est plus disponible){% endif %}.
+    </p>
+{% endif %}
+</section>

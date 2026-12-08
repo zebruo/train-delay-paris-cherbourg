@@ -1,5 +1,5 @@
 {% include "_vue_dispatch.html" %}
-<div id="stats" hx-swap-oob="true" {% if vue in ("graphique", "train", "rapports") %}style="display:none"{% endif %}>
+<div id="stats" hx-swap-oob="true" {% if vue in ("graphique", "train", "rapports", "bilan") %}style="display:none"{% endif %}>
     {% include "_stats.html" %}
 </div>
 {% if message_statut_json is defined %}
@@ -13,7 +13,7 @@
     <span id="badge-travaux" hx-swap-oob="true">{{ libelle_travaux }}</span>
 {% endif %}
 {% if frise is defined %}
-    <div id="frise-contenu" hx-swap-oob="true" {% if vue == "rapports" %}style="display:none"{% endif %}>
+    <div id="frise-contenu" hx-swap-oob="true" {% if vue in ("rapports", "bilan") %}style="display:none"{% endif %}>
         {% include "_frise.html" %}
     </div>
 {% endif %}

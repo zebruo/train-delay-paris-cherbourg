@@ -59,6 +59,7 @@ from app_fastapi import (
     calculer_contexte_rapport_pour_affichage,
     calculer_donnees_graphique_historique_sql,
     calculer_stats_globales_sql,
+    mettre_a_jour_bilan_gares,
     reference_donnees,
 )
 from formatting import build_trip_data, calculer_periode, load_calendrier, load_reference
@@ -165,6 +166,14 @@ def rafraichir_stats_globales(connexion):
     return "ok"
 
 
+def rafraichir_bilan_gares(connexion):
+    """Onglet Bilan : fige chaque mois clos pas encore calculé (le 1er du
+    mois après 4h, ou tous les mois manquants au premier passage), voir
+    mettre_a_jour_bilan_gares. Rien à faire le reste du temps."""
+    ajoutes = mettre_a_jour_bilan_gares(connexion)
+    return f"mois ajoutés : {', '.join(ajoutes)}" if ajoutes else "à jour"
+
+
 def main():
     reference = load_reference()
     reference_donnees["variantes"] = build_trip_data(reference)
@@ -186,6 +195,7 @@ def main():
             ("rapport_hebdomadaire", rafraichir_rapport_hebdomadaire),
             ("rapport_mensuel", rafraichir_rapport_mensuel),
             ("stats_globales", rafraichir_stats_globales),
+            ("bilan_gares", rafraichir_bilan_gares),
         )
         for nom, rafraichir in taches:
             debut = time.monotonic()

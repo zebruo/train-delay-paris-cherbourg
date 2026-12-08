@@ -32,6 +32,7 @@ from fastapi.templating import Jinja2Templates
 
 from formatting import (
     LABEL_RETARD_MOYEN_ELEVE,
+    MOIS_NOMS,
     PARIS_TZ,
     build_stop_names,
     build_trip_data,
@@ -82,6 +83,7 @@ SQL_DERNIER_POLL = "SELECT MAX(poll_time) FROM observations"
 SQL_PREMIER_POLL = "SELECT MIN(poll_time) FROM observations"
 SQL_DROP_CIRCULATIONS_ANNULEES = "DROP TABLE IF EXISTS temp.circulations_annulees"
 SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE = "DROP TABLE IF EXISTS temp.circulations_arrivees_periode"
+SQL_DROP_DERNIERS_COMPLET_PERIODE = "DROP TABLE IF EXISTS temp.derniers_complet_periode"
 SQL_DROP_JOUR_HEURE_FILTRE = "DROP TABLE IF EXISTS temp.jour_heure_filtre"
 SQL_EXPR_ANNULEE = "(trip_id || '|' || start_date) IN (SELECT cle FROM circulations_annulees)"
 
@@ -1008,6 +1010,14 @@ def construire_contexte(request: Request, gare: str, train: str, sens: str):
             connexion_rapport.close()
     elif contexte["vue"] == "gtfs":
         contexte.update(calculer_contexte_gtfs(request))
+    elif contexte["vue"] == "bilan":
+        # Mois figés dans bilan_gares_mensuel par rafraichir_caches_
+        # historique.py : simple lecture, rien de lourd ici.
+        connexion_bilan = sqlite3.connect(OBSERVATIONS_DB)
+        try:
+            contexte.update(calculer_contexte_bilan(connexion_bilan))
+        finally:
+            connexion_bilan.close()
     elif contexte["vue"] == "quizz":
         # Contenu entièrement statique (banque de questions dans
         # static/quizz.js) — rien à calculer côté serveur, _quizz.html se
@@ -1761,7 +1771,7 @@ def _materialiser_circulations_arrivees_periode(connexion, debut_iso, fin_iso):
     where = "(arrival_delay_s IS NOT NULL OR departure_delay_s IS NOT NULL) AND poll_time >= ? AND poll_time < ?"
     params = [debut_iso, fin_iso]
     cte = _cte_dernier_par_passage_complet(where)
-    connexion.execute("DROP TABLE IF EXISTS temp.derniers_complet_periode")
+    connexion.execute(SQL_DROP_DERNIERS_COMPLET_PERIODE)
     connexion.execute(
         "CREATE TEMP TABLE derniers_complet_periode AS " + cte
         + "SELECT trip_id, start_date, gare, poll_time, retard_min FROM derniers "
@@ -3752,7 +3762,7 @@ def calculer_contexte_rapport_sql(connexion, nom_periode, maintenant_utc=None):
         )
     finally:
         connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
-        connexion.execute("DROP TABLE IF EXISTS temp.derniers_complet_periode")
+        connexion.execute(SQL_DROP_DERNIERS_COMPLET_PERIODE)
         connexion.execute("DROP TABLE IF EXISTS temp.rapport_filtre")
         connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
 
@@ -3928,6 +3938,295 @@ def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
             for e in ctx["top5"]
         ]
     return resultat
+
+
+# --- Onglet Bilan : fiabilité de chaque gare de la frise, par sens (2026-12-09)
+# Un mois clos = la même période que le rapport mensuel (1er à 2h -> 1er du
+# mois suivant à 2h, calculer_periode). Chaque mois est calculé UNE fois,
+# après sa clôture, puis figé dans bilan_gares_mensuel : le filtre
+# « arrivée confirmée » dépend du référentiel horaire, qui change et dont
+# les anciennes versions ne sont pas conservées — recalculé plus tard, un
+# mois perdrait ses trains sortis du référentiel (14 % sur août-novembre,
+# mesuré le 2026-12-08). Mois antérieurs à BILAN_PREMIER_MOIS_FILTRE :
+# calculés sans ce filtre (choix de l'utilisateur, le référentiel de
+# l'époque n'étant plus disponible). Rempli par rafraichir_caches_
+# historique.py (VPS, toutes les ~15 min), qui rattrape tout mois manquant.
+BILAN_PREMIER_MOIS = pd.Timestamp("2026-08-01 02:00", tz=PARIS_TZ)
+BILAN_PREMIER_MOIS_FILTRE = "2026-12"
+# Marge après la clôture (1er à 2h) : laisse finir les trains encore en
+# route à 2h avant de figer le mois.
+BILAN_DELAI_CLOTURE = pd.Timedelta(hours=2)
+# Seuils des couleurs (part des passages > 5 min), validés par l'utilisateur.
+BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE = 5, 10
+# Évolution signalée à partir de 2 points d'écart (dernier mois vs précédent).
+BILAN_ECART_SIGNALE = 2
+SCHEMA_BILAN_GARES = """
+CREATE TABLE IF NOT EXISTS bilan_gares_mensuel (
+    mois TEXT NOT NULL,
+    sens TEXT NOT NULL,
+    gare TEXT NOT NULL,
+    passages INTEGER NOT NULL,
+    retard_5 INTEGER NOT NULL,
+    retard_1 INTEGER NOT NULL,
+    arrivee_confirmee INTEGER NOT NULL,
+    calcule_le TEXT NOT NULL,
+    PRIMARY KEY (mois, sens, gare)
+)
+"""
+SENS_VERS_CHERBOURG = "vers Cherbourg"
+SENS_VERS_PARIS = "vers Paris"
+# (clé du template, libellé) : vc au-dessus de la frise, vp en dessous.
+SENS_BILAN = (("vc", SENS_VERS_CHERBOURG), ("vp", SENS_VERS_PARIS))
+
+
+def _sens_sur_axe(passages_circulation):
+    """« vers Cherbourg » / « vers Paris » d'après l'ordre de passage des
+    gares de la ligne desservies par la circulation (liste de (gare,
+    arrets_restants) : plus il reste d'arrêts, plus la gare est tôt dans le
+    trajet — arrival_time/departure_time ne sont collectés que depuis le
+    19/08/2026, arrets_restants depuis le début). None si moins de 2 gares
+    de la ligne : pas de sens sur l'axe (ex : Caen -> Coutances)."""
+    connus = sorted((p for p in passages_circulation if p[1] is not None), key=lambda p: -p[1])
+    if len(connus) < 2:
+        return None
+    rang = {g: i for i, g in enumerate(GARES_LIGNE_ORDRE)}
+    return SENS_VERS_CHERBOURG if rang[connus[-1][0]] > rang[connus[0][0]] else SENS_VERS_PARIS
+
+
+def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
+    """{(sens, gare): [passages, > 5 min, >= 1 min]} pour un mois clos.
+    Passage = (trip_id, start_date, gare) d'une des 11 gares de la ligne,
+    dernier relevé de la période avec un retard connu, retard = pire de
+    l'arrivée et du départ (_EXPR_RETARD_S) — mêmes règles que Rapports.
+    Circulations annulées exclues ; avec_filtre : seulement les circulations
+    à l'arrivée confirmée (_materialiser_circulations_arrivees_periode)."""
+    debut_iso = debut_local.tz_convert("UTC").isoformat()
+    fin_iso = fin_local.tz_convert("UTC").isoformat()
+    _materialiser_circulations_annulees(connexion)
+    try:
+        if avec_filtre:
+            _materialiser_circulations_arrivees_periode(connexion, debut_iso, fin_iso)
+            where, params = _construire_where_sql(
+                "Toutes", "Tous", "Tous", True, debut_iso=debut_iso, fin_iso=fin_iso,
+            )
+        else:
+            where, params = _construire_where_sql("Toutes", "Tous", "Tous", True)
+            where += (
+                " AND poll_time >= ? AND poll_time < ?"
+                " AND (trip_id || '|' || start_date) NOT IN (SELECT cle FROM circulations_annulees)"
+            )
+            params = params + [debut_iso, fin_iso]
+        lignes = connexion.execute(f"""
+            WITH filtre AS (
+                SELECT trip_id, start_date, gare, poll_time,
+                       arrets_restants,
+                       ROUND({_EXPR_RETARD_S} / 60.0, 1) AS retard_min
+                FROM observations WHERE {where}
+            ),
+            avec_rang AS (
+                SELECT *, ROW_NUMBER() OVER (
+                    PARTITION BY trip_id, start_date, gare ORDER BY poll_time DESC
+                ) AS rn
+                FROM filtre
+            )
+            SELECT trip_id, start_date, gare, arrets_restants, retard_min FROM avec_rang WHERE rn = 1
+        """, params).fetchall()
+    finally:
+        connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
+        connexion.execute(SQL_DROP_CIRCULATIONS_ARRIVEES_PERIODE)
+        connexion.execute(SQL_DROP_DERNIERS_COMPLET_PERIODE)
+
+    par_circulation = {}
+    for trip_id, start_date, gare, arrets_restants, retard_min in lignes:
+        par_circulation.setdefault((trip_id, start_date), []).append((gare, arrets_restants, retard_min))
+    resultat = {}
+    for passages in par_circulation.values():
+        sens = _sens_sur_axe(passages)
+        if sens is None:
+            continue
+        for gare, _, retard_min in passages:
+            compte = resultat.setdefault((sens, gare), [0, 0, 0])
+            compte[0] += 1
+            compte[1] += retard_min > SEUIL_RETARD_MOYEN
+            compte[2] += retard_min >= 1
+    return resultat
+
+
+def mettre_a_jour_bilan_gares(connexion, maintenant_utc=None):
+    """Calcule et fige chaque mois clos absent de bilan_gares_mensuel,
+    depuis BILAN_PREMIER_MOIS. Renvoie la liste des mois ajoutés (« AAAA-MM »)."""
+    maintenant_utc = maintenant_utc if maintenant_utc is not None else pd.Timestamp.now(tz="UTC")
+    connexion.execute(SCHEMA_BILAN_GARES)
+    deja = {r[0] for r in connexion.execute("SELECT DISTINCT mois FROM bilan_gares_mensuel")}
+    ajoutes = []
+    debut_local = BILAN_PREMIER_MOIS
+    while True:
+        fin_local = debut_local + pd.DateOffset(months=1)
+        if fin_local + BILAN_DELAI_CLOTURE > maintenant_utc.tz_convert(PARIS_TZ):
+            break
+        mois = debut_local.strftime("%Y-%m")
+        if mois not in deja:
+            avec_filtre = mois >= BILAN_PREMIER_MOIS_FILTRE
+            comptes = calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre)
+            calcule_le = maintenant_utc.isoformat()
+            with connexion:
+                connexion.executemany(
+                    "INSERT OR REPLACE INTO bilan_gares_mensuel "
+                    "(mois, sens, gare, passages, retard_5, retard_1, arrivee_confirmee, calcule_le) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    [(mois, sens, gare, n, r5, r1, int(avec_filtre), calcule_le)
+                     for (sens, gare), (n, r5, r1) in comptes.items()],
+                )
+            ajoutes.append(mois)
+        debut_local = fin_local
+    return ajoutes
+
+
+def _niveau_bilan(pct):
+    """Classe de couleur d'une part de passages > 5 min (vert/orange/rouge)."""
+    if pct is None:
+        return "vide"
+    if pct <= BILAN_SEUIL_VERT:
+        return "vert"
+    if pct <= BILAN_SEUIL_ORANGE:
+        return "orange"
+    return "rouge"
+
+
+def _pct_arrondi(compte):
+    """Part (%, entier) des passages > 5 min d'un compte (passages, > 5 min, ...)."""
+    return round(100 * compte[1] / compte[0]) if compte[0] else None
+
+
+def _liste_texte(elements):
+    if len(elements) == 1:
+        return elements[0]
+    return ", ".join(elements[:-1]) + " et " + elements[-1]
+
+
+def _libelle_mois(mois, avec_annee):
+    """« Novembre » ou « Novembre 2026 » pour un mois « AAAA-MM »."""
+    nom = MOIS_NOMS[int(mois[5:7]) - 1]
+    return f"{nom} {mois[:4]}" if avec_annee else nom
+
+
+def _plage_mois(mois_liste):
+    """« août 2026 → novembre 2026 », ou un seul mois."""
+    premier = _libelle_mois(mois_liste[0], True).lower()
+    dernier = _libelle_mois(mois_liste[-1], True).lower()
+    return premier if premier == dernier else f"{premier} → {dernier}"
+
+
+def _evolution_bilan(compte_dernier, compte_precedent):
+    """Dernier mois comparé au précédent, None si l'un des deux est vide."""
+    p_der, p_pre = _pct_arrondi(compte_dernier), _pct_arrondi(compte_precedent)
+    if p_der is None or p_pre is None:
+        return None
+    ecart = p_der - p_pre
+    if ecart >= BILAN_ECART_SIGNALE:
+        tendance = "hausse"
+    elif ecart <= -BILAN_ECART_SIGNALE:
+        tendance = "baisse"
+    else:
+        tendance = "stable"
+    return {"dernier": p_der, "precedent": p_pre, "tendance": tendance}
+
+
+def _stats_gare_sens(comptes, mois_liste, avec_annee, sens, gare):
+    """Cumul, détail mois par mois et évolution d'une gare dans un sens."""
+    vide = (0, 0, 0)
+    par_mois = [comptes.get((m, sens, gare), vide) for m in mois_liste]
+    total = tuple(sum(c[i] for c in par_mois) for i in range(3))
+    detail_mois = []
+    for mois, compte in zip(mois_liste, par_mois):
+        pct = _pct_arrondi(compte)
+        detail_mois.append({
+            "libelle": _libelle_mois(mois, avec_annee), "pct": pct, "niveau": _niveau_bilan(pct),
+            # Barre : 30 % = pleine largeur (aucune gare n'en approche).
+            "largeur": 0 if pct is None else min(100, max(1.5, 100 * pct / 30)),
+        })
+    evolution = _evolution_bilan(par_mois[-1], par_mois[-2]) if len(par_mois) > 1 else None
+    pct = _pct_arrondi(total)
+    return {
+        "passages": total[0], "pct": pct,
+        "pct_1": round(100 * total[2] / total[0]) if total[0] else None,
+        "niveau": _niveau_bilan(pct), "mois": detail_mois, "evolution": evolution,
+    }
+
+
+def _gare_la_moins_fiable(gares, cle):
+    candidates = [g for g in gares if g[cle]["pct"] is not None]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda g, c=cle: g[c]["pct"])
+
+
+def _titre_bilan(gares):
+    """Titre-constat : la gare la moins fiable de chaque sens (cumul)."""
+    pire_vc, pire_vp = _gare_la_moins_fiable(gares, "vc"), _gare_la_moins_fiable(gares, "vp")
+    if pire_vc is None or pire_vp is None:
+        return "Fiabilité des gares de la ligne", None
+    if pire_vc["nom"] == pire_vp["nom"]:
+        return f"{pire_vc['nom_court']}, la gare la moins fiable dans les deux sens", pire_vp
+    return (f"Gares les moins fiables : {pire_vp['nom_court']} vers Paris, "
+            f"{pire_vc['nom_court']} vers Cherbourg"), pire_vp
+
+
+def _degradations_bilan(gares):
+    """Une entrée par sens où au moins une gare se dégrade d'un mois sur l'autre."""
+    resultat = []
+    for cle, sens in reversed(SENS_BILAN):
+        hausses = [
+            f"{g['nom_court']} ({g[cle]['evolution']['precedent']}\u00a0% → {g[cle]['evolution']['dernier']}\u00a0%)"
+            for g in gares
+            if g[cle]["evolution"] and g[cle]["evolution"]["tendance"] == "hausse"
+        ]
+        if hausses:
+            resultat.append(f"{sens} : {_liste_texte(hausses)}")
+    return resultat
+
+
+def _nom_court_bilan(gare):
+    return format_gare(gare).replace("-la-Jolie", "").replace(" Normandie", "")
+
+
+def calculer_contexte_bilan(connexion):
+    """Contexte de l'onglet Bilan (templates/_bilan.html) : cumul de tous
+    les mois figés dans bilan_gares_mensuel, par gare et par sens, plus le
+    détail mois par mois et l'évolution du dernier mois."""
+    try:
+        lignes = connexion.execute(
+            "SELECT mois, sens, gare, passages, retard_5, retard_1 FROM bilan_gares_mensuel"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        lignes = []
+    if not lignes:
+        return {"bilan_vide": True}
+
+    comptes = {(mois, sens, gare): (n, r5, r1) for mois, sens, gare, n, r5, r1 in lignes}
+    mois_liste = sorted({l[0] for l in lignes})
+    avec_annee = mois_liste[0][:4] != mois_liste[-1][:4]
+    gares = []
+    for gare in GARES_LIGNE_ORDRE:
+        entree = {"nom": gare, "nom_court": _nom_court_bilan(gare)}
+        for cle, sens in SENS_BILAN:
+            entree[cle] = _stats_gare_sens(comptes, mois_liste, avec_annee, sens, gare)
+        gares.append(entree)
+
+    titre, gare_mise_en_avant = _titre_bilan(gares)
+    mois_sans_filtre = [m for m in mois_liste if m < BILAN_PREMIER_MOIS_FILTRE]
+    return {
+        "bilan_vide": False,
+        "bilan_titre": titre,
+        "bilan_periode": _plage_mois(mois_liste),
+        "bilan_dernier_mois": _libelle_mois(mois_liste[-1], False).lower(),
+        "bilan_precedent_mois": _libelle_mois(mois_liste[-2], False).lower() if len(mois_liste) > 1 else None,
+        "bilan_degradations": _degradations_bilan(gares),
+        "bilan_gares": gares,
+        "bilan_gare_choisie": gares.index(gare_mise_en_avant) if gare_mise_en_avant else 0,
+        "bilan_mois_sans_filtre": _plage_mois(mois_sans_filtre) if mois_sans_filtre else None,
+        "bilan_seuils": (BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE),
+    }
 
 
 def calculer_contexte_travaux(alertes_df, alertes_actif):

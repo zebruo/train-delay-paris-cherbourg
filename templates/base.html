@@ -41,6 +41,7 @@
     <script src="/static/jour_heure.js"></script>
     <script src="/static/rapports.js"></script>
     <script src="/static/quizz.js"></script>
+    <script src="/static/bilan.js"></script>
 </head>
 <body>
     <div id="toast" onclick="masquerToast()">
@@ -79,7 +80,7 @@
         remettait le score à zéro en plein milieu d'une partie, repéré par
         l'utilisateur, 2026-09-02. -->
         <div id="auto-refresh-trigger" hx-get="/contenu" hx-target="#zone-contenu" hx-include="#filtres, #filtres-train, #filtres-gtfs, #filtres-rapports"
-             hx-trigger="every 300s [document.getElementById('auto-refresh').checked && document.getElementById('vue-active').value !== 'quizz']"
+             hx-trigger="every 300s [document.getElementById('auto-refresh').checked && !['quizz', 'bilan'].includes(document.getElementById('vue-active').value)]"
              style="display:none"></div>
         {% include "_dialogue_aide.html" %}
         <form id="filtres" hx-get="/contenu" hx-target="#zone-contenu" hx-trigger="change" hx-include="#periode">
@@ -131,7 +132,7 @@
                 <span class="icone-info" title="Un train reste inclus tant qu'il a eu du retard à un moment de son trajet, même si ses relevés les plus récents sont revenus à 0 min — le tableau n'affichant que les 300 dernières lignes, ce retard peut ne plus être visible dans les lignes affichées.">ℹ</span>
             </div>
         </form>
-        <div id="stats" {% if vue in ("graphique", "train", "rapports", "quizz") %}style="display:none"{% endif %}>
+        <div id="stats" {% if vue in ("graphique", "train", "rapports", "quizz", "bilan") %}style="display:none"{% endif %}>
             {% include "_stats.html" %}
         </div>
         <nav id="onglets">
@@ -139,6 +140,11 @@
                     hx-get="/contenu" hx-target="#zone-contenu" hx-include="#filtres"
                     hx-vals='{"vue": "rapports"}' onclick="activerOnglet(this, 'rapports')">
                 Rapports
+            </button>
+            <button type="button" class="onglet {% if vue == 'bilan' %}actif{% endif %}"
+                    hx-get="/contenu" hx-target="#zone-contenu" hx-include="#filtres"
+                    hx-vals='{"vue": "bilan"}' onclick="activerOnglet(this, 'bilan')">
+                Bilan
             </button>
             <button type="button" class="onglet {% if vue == 'tableau' %}actif{% endif %}"
                     hx-get="/contenu" hx-target="#zone-contenu" hx-include="#filtres"
@@ -184,7 +190,7 @@
         {% include "_vue_dispatch.html" %}
     </main>
     <footer id="pied-de-page">
-        <div id="frise-contenu" {% if vue == "rapports" %}style="display:none"{% endif %}>
+        <div id="frise-contenu" {% if vue in ("rapports", "bilan") %}style="display:none"{% endif %}>
             {% include "_frise.html" %}
         </div>
     </footer>
@@ -399,6 +405,10 @@
             // l'utilisateur, 2026-09-27 (frise de Suivi d'un train restée
             // affichée en repassant sur Circulations via le cache).
             document.getElementById("frise-contenu").innerHTML = entree.friseHtml;
+            // Masquée par le serveur sur Rapports et Bilan (style posé sur
+            // l'élément lui-même par le swap OOB), jamais sur les onglets
+            // cachables : à réafficher, comme #stats ci-dessus.
+            document.getElementById("frise-contenu").style.display = "";
             // #resume-collecte/#pct-a-lheure-releves/#badge-travaux : même
             // mécanisme, mais compteurs GLOBAUX identiques quel que soit
             // l'onglet à un instant donné — sans ce fix, le défaut restait
@@ -464,7 +474,7 @@
             // cas ; les autres gardent Gare/Train/Sens visibles même
             // lorsqu'ils ne les utilisent pas, ex: Travaux/Vérification
             // GTFS — coexistence assumée, pas une incohérence à corriger).
-            document.getElementById("filtres").style.display = vue === "rapports" || vue === "quizz" ? "none" : "";
+            document.getElementById("filtres").style.display = ["rapports", "quizz", "bilan"].includes(vue) ? "none" : "";
             document.getElementById("case-limiter-ligne").style.display = vue === "train" ? "none" : "";
             document.getElementById("case-limiter-retard").style.display =
                 vue === "train" || vue === "graphique" || vue === "jour_heure" ? "none" : "";

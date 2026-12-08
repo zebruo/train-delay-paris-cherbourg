@@ -1998,3 +1998,88 @@ dans quizz.js. */
     font-weight: 600;
     margin-bottom: 1rem;
 }
+
+/* Onglet Bilan (templates/_bilan.html, 2026-12-09) : frise des 11 gares, une
+   pastille par sens (vers Cherbourg au-dessus, vers Paris en dessous),
+   vert / orange / rouge selon la part des passages > 5 min. Liste verticale
+   sur téléphone. */
+.bilan {
+    background: var(--fond-secondaire);
+    border: 1px solid var(--bordure);
+    border-radius: 6px;
+    padding: 22px clamp(14px, 2.6vw, 28px);
+    max-width: 1180px;
+    margin: 0 auto;
+}
+.bilan-titre { font-size: clamp(22px, 3.2vw, 32px); line-height: 1.15; margin: 0 0 6px; text-wrap: balance; }
+.bilan-sous-titre { color: var(--texte-attenue); margin: 0; font-size: 14px; }
+.bilan-alerte { margin: 14px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--rouge-fond); }
+.bilan-alerte-calme { background: var(--pastille-fond); }
+.bilan-sens { font-size: 14px; font-weight: 600; color: var(--texte-attenue); margin: 22px 0 6px; }
+.bilan-sens-bas { margin: 6px 0 0; text-align: right; }
+.bilan-frise { position: relative; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
+.bilan-frise::before {
+    content: ""; position: absolute; left: 4%; right: 4%; top: 69px; height: 4px;
+    background: var(--texte); border-radius: 2px; opacity: 0.75;
+}
+.bilan-gare {
+    all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+    text-align: center; border-radius: 6px; padding: 6px 2px; position: relative; min-width: 0;
+}
+.bilan-gare:hover { background: color-mix(in srgb, var(--texte) 6%, transparent); }
+.bilan-gare:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bilan-gare.choisie { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.bilan-val {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 48px;
+    border-radius: 6px; font-variant-numeric: tabular-nums;
+}
+.bilan-val b { font-size: clamp(16px, 1.9vw, 21px); white-space: nowrap; }
+.bilan-point {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--fond-secondaire);
+    border: 4px solid var(--texte); margin: 6px 0; position: relative; z-index: 1; box-sizing: border-box;
+}
+.bilan-gare.choisie .bilan-point { border-color: var(--accent); background: var(--accent); }
+.bilan-nom { font-size: 13px; font-weight: 600; line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; margin-bottom: 6px; }
+.bilan-val.bilan-vert { background: var(--pastille-fond); color: var(--pastille-texte); }
+.bilan-val.bilan-orange { background: rgba(249, 115, 22, 0.14); color: #f97316; }
+.bilan-val.bilan-rouge { background: var(--rouge-fond); color: var(--rouge-texte); }
+.bilan-val.bilan-vide { color: var(--texte-attenue); }
+.bilan-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--texte-attenue); margin-top: 16px; }
+.bilan-legende i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.bilan-legende i.bilan-vert, .bilan-barre.bilan-vert { background: var(--pastille-texte); }
+.bilan-legende i.bilan-orange, .bilan-barre.bilan-orange { background: #f97316; }
+.bilan-legende i.bilan-rouge, .bilan-barre.bilan-rouge { background: var(--rouge-texte); }
+.bilan-detail {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px;
+    margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--bordure);
+}
+.bilan-detail[hidden] { display: none; }
+.bilan-detail h3 { grid-column: 1 / -1; margin: 0; font-size: 20px; }
+.bilan-detail h3 span { font-weight: 400; font-size: 14px; color: var(--texte-attenue); }
+.bilan-bloc h4 { margin: 0 0 4px; font-size: 14px; color: var(--texte-attenue); }
+.bilan-bloc p { margin: 0 0 8px; }
+.bilan-hausse { color: var(--rouge-texte); font-weight: 600; }
+.bilan-mois { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; margin: 5px 0; font-size: 14px; }
+.bilan-mois span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.bilan-barre { height: 14px; border-radius: 2px; }
+.bilan-note { font-size: 13px; color: var(--texte-attenue); margin: 16px 0 0; }
+.bilan-entetes { display: none; }
+@media (max-width: 760px) {
+    .bilan-sens { display: none; }
+    .bilan-entetes {
+        display: grid; grid-template-columns: calc(42% - 8px) 18px minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0 8px; padding: 0 6px; margin-top: 20px; font-size: 12px; font-weight: 600;
+        color: var(--texte-attenue); text-align: center;
+    }
+    .bilan-frise { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .bilan-frise::before { left: calc(42% + 7px); right: auto; top: 12px; bottom: 12px; width: 4px; height: auto; }
+    .bilan-gare {
+        display: grid; grid-template-columns: calc(42% - 8px) 18px minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas: "nom point vc vp"; gap: 0 8px; align-items: center; padding: 4px 6px; text-align: left;
+    }
+    .bilan-gare .bilan-nom { grid-area: nom; min-height: 0; margin: 0; justify-content: flex-end; text-align: right; }
+    .bilan-gare .bilan-point { grid-area: point; margin: 0; }
+    .bilan-gare .bilan-vc { grid-area: vc; }
+    .bilan-gare .bilan-vp { grid-area: vp; }
+    .bilan-detail { grid-template-columns: minmax(0, 1fr); }
+}
