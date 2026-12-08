@@ -23,6 +23,7 @@ contrairement à la VPS (serveur public).
     - les onglets Graphique (« tout l'historique ») et Par jour/heure, pour la combinaison de filtres par défaut ;
     - les Rapports hebdomadaire et mensuel ;
     - la barre de stats globale.
+    - les mois clos de l'onglet Bilan, calculés une seule fois puis figés.
   - `app_fastapi.py` tourne en continu (`systemd`, `train-delay.service`) derrière nginx + HTTPS (Let's Encrypt), lit directement `observations.db` — pas de rapatriement réseau, la collecte et l'appli sont sur la même machine.
 - **Raspberry Pi** — ne collecte plus (`collect_realtime.py`/`collect_alertes.py` retirés de son cron, plus présents du tout sur le Pi depuis le nettoyage du 2026-08-16) ; reste allumé uniquement comme relais vers le NAS (même IP privée que lui, contrairement à la VPS, serveur public). Deux Raspberry Pi, un seul actif à la fois (l'autre garde les mêmes lignes commentées dans son crontab, prêt à reprendre le relais) :
   - **Pi 4** (`PI4_HOST`) — source active de production depuis le 2026-09-07 : `executer_rapport_pi.sh` quotidien (03:30), hebdomadaire (03:35 le lundi), mensuel (03:40 le 1er du mois), `sauvegarder_observations_nas.sh` (03:45). Bascule décidée après un blocage du Pi 2 le 2026-09-04 (`rsync observations.db` resté figé, insensible à `kill -9`, résolu seulement par un redémarrage complet) — le Pi 4 (3,7 Go de RAM, contre ~942 Mo au Pi 2) prenait déjà seul le rapport mensuel en charge depuis le 2026-09-01 pour la même raison de RAM.
@@ -58,6 +59,7 @@ Propre à l'appli web :
   - « Arrivées non confirmées » : trains sortis du flux temps réel avant leur arrivée au terminus, exclus de tous les autres chiffres ; tolérance de 5 min avant l'arrivée prévue.
 
   Ces trois dernières cartes ont aussi une ligne dans le PDF.
+- **Bilan** — frise des 11 gares de la ligne : pour chaque gare et chaque sens, part des passages avec plus de 5 min de retard sur tous les mois clos (vert ≤ 5 %, orange ≤ 10 %, rouge au-delà), avec le détail mois par mois de la gare choisie et les gares qui se dégradent le dernier mois. Chaque mois est figé à sa clôture dans la table `bilan_gares_mensuel` d'`observations.db`, avec le filtre « arrivée confirmée » à partir de décembre 2026 (août-novembre calculés après coup sans ce filtre).
 - **Aide « Comment lire les statistiques »** — fenêtre ouverte depuis l'en-tête (`templates/_dialogue_aide.html`) : ce que veut dire chaque chiffre, avec un exemple, pour l'appli comme pour les rapports.
 
 Propre à la section mobile (`/mobile`) :
