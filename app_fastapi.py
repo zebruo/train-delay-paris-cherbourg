@@ -4173,17 +4173,6 @@ def _gare_la_moins_fiable(gares, cle):
     return max(candidates, key=lambda g, c=cle: g[c]["pct"])
 
 
-def _titre_bilan(gares):
-    """Titre-constat : la gare la moins fiable de chaque sens (cumul)."""
-    pire_vc, pire_vp = _gare_la_moins_fiable(gares, "vc"), _gare_la_moins_fiable(gares, "vp")
-    if pire_vc is None or pire_vp is None:
-        return "Fiabilité des gares de la ligne", None
-    if pire_vc["nom"] == pire_vp["nom"]:
-        return f"{pire_vc['nom_court']}, la gare la moins fiable dans les deux sens", pire_vp
-    return (f"Gares les moins fiables : {pire_vp['nom_court']} vers Paris, "
-            f"{pire_vc['nom_court']} vers Cherbourg"), pire_vp
-
-
 def _degradations_bilan(gares):
     """Une entrée par sens où au moins une gare se dégrade d'un mois sur l'autre."""
     resultat = []
@@ -4225,11 +4214,15 @@ def calculer_contexte_bilan(connexion):
             entree[cle] = _stats_gare_sens(comptes, mois_liste, avec_annee, sens, gare)
         gares.append(entree)
 
-    titre, gare_mise_en_avant = _titre_bilan(gares)
+    # Titre fixe (« Retards de plus de 5 min, gare par gare et par sens ») :
+    # un titre-constat désignant « la gare la moins fiable » a été jugé trop
+    # connoté par l'utilisateur (2026-12-09) — le chiffre dépend aussi de la
+    # place de la gare sur la ligne. Le détail ouvert par défaut reste celui
+    # de la gare la plus touchée vers Paris.
+    gare_mise_en_avant = _gare_la_moins_fiable(gares, "vp")
     mois_sans_filtre = [m for m in mois_liste if m < BILAN_PREMIER_MOIS_FILTRE]
     return {
         "bilan_vide": False,
-        "bilan_titre": titre,
         "bilan_periode": _plage_mois(mois_liste),
         "bilan_dernier_mois": _libelle_mois(mois_liste[-1], False).lower(),
         "bilan_precedent_mois": _libelle_mois(mois_liste[-2], False).lower() if len(mois_liste) > 1 else None,
