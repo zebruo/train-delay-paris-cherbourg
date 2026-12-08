@@ -9,10 +9,18 @@
                 <td>{{ alerte.depuis }}</td>
                 <td>{{ alerte.jusqua }}</td>
                 <td>
+                    {# La SNCF répète parfois le titre tel quel en description
+                       (ou n'en donne pas : repli sur le titre, voir
+                       _construire_lignes_alertes, qu'utilise aussi le mobile) :
+                       pas de dépliant pour afficher deux fois le même texte. #}
+                    {% if alerte.description|trim != alerte.texte|trim %}
                     <details>
                         <summary>{{ alerte.texte }}</summary>
                         {{ alerte.description }}
                     </details>
+                    {% else %}
+                    {{ alerte.texte }}
+                    {% endif %}
                 </td>
             </tr>
         {% endfor %}
