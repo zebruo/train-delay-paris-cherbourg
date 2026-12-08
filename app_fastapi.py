@@ -3839,7 +3839,11 @@ def calculer_contexte_rapport_pour_affichage(connexion, nom_periode):
     else:
         resultat["rapport_texte_meteo"] = "Météo : non disponible sur cette période."
 
-    lignes_alertes = _construire_lignes_alertes(ctx["alertes"])
+    # Plus récentes d'abord, comme l'onglet Perturbations et le PDF (sans
+    # tri, l'ordre était celui d'alertes.csv, 2026-12-08).
+    lignes_alertes = _construire_lignes_alertes(
+        ctx["alertes"].sort_values("debut", ascending=False, na_position="last")
+    )
     # "lignes_alertes" (pas "rapport_lignes_alertes") : même nom de clé que
     # calculer_contexte_travaux, pour partager templates/_table_alertes.html
     # (audit de nettoyage, 2026-08-18 — les deux onglets avaient un tableau
@@ -3927,7 +3931,14 @@ def calculer_contexte_travaux(alertes_df, alertes_actif):
     else:
         resume_travaux = f"⚠ {n_actives} alerte(s) active(s) en ce moment"
 
-    ordre = alertes_df.assign(_actif=alertes_actif).sort_values(["_actif", "fin"], ascending=[False, True])
+    # Actives en tête, puis les plus récentes d'abord (« Depuis » décroissant)
+    # — même ordre que le détail du PDF. Avant le 2026-12-08 : tri par fin
+    # croissante, les plus anciennes en premier et la colonne « Depuis » en
+    # désordre (repéré par l'utilisateur ; plusieurs alertes par jour depuis
+    # le recoupement par numéro de train).
+    ordre = alertes_df.assign(_actif=alertes_actif).sort_values(
+        ["_actif", "debut"], ascending=[False, False], na_position="last",
+    )
     lignes_alertes = _construire_lignes_alertes(ordre, avec_actif=True)
 
     evenements_df = charger_evenements(PERTURBATIONS_FILE)
