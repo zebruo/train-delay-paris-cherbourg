@@ -46,7 +46,7 @@ Communes aux deux interfaces :
 
 Propre à `viewer.py` (plus maintenu depuis le 2026-12-04) :
 
-- **Guide statistiques** — explication de chaque statistique et code couleur (le même contenu alimente aussi `guide_statistiques.pdf`, via `generer_guide_statistiques.py`).
+- **Guide statistiques** — explication de chaque statistique et code couleur (contenu de `generer_guide_statistiques.py`, qui peut aussi produire `guide_statistiques.pdf`) — figé avec `viewer.py`, l'aide du site (`templates/_dialogue_aide.html`) fait référence.
 - Boutons "Lancer la vérification maintenant", "Régénérer" et "Déployer vers la VPS" sur l'onglet "Vérification GTFS" — absents de la version web, qui reste volontairement en lecture seule tant qu'il n'y a pas d'authentification. "Déployer vers la VPS" envoie le référentiel régénéré (+ `gtfs/stops.txt`) et redémarre le service à distance pour qu'il en tienne compte immédiatement.
 
 Propre à l'appli web :

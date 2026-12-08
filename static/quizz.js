@@ -1,6 +1,7 @@
-// Onglet Quizz — contenu entièrement statique, dérivé du guide "Comment
-// lire les statistiques" (generer_guide_statistiques.py, GUIDE_PAGES) pour
-// ne jamais raconter une histoire différente de celle du guide officiel :
+// Onglet Quizz — contenu entièrement statique, dérivé de l'aide « Comment
+// lire les statistiques » du site (templates/_dialogue_aide.html ; l'ancien
+// guide de viewer.py, generer_guide_statistiques.py, est figé depuis le
+// 2026-12-04) pour ne jamais raconter une histoire différente de l'aide :
 // les questions ET leurs explications reprennent les mêmes faits/textes
 // "pourquoi". Aucun aller-retour serveur par question — tout se joue ici.
 
