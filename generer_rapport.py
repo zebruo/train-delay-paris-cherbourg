@@ -32,8 +32,10 @@ pour backups/). Envoyé ensuite vers le NAS par envoyer_rapport_nas_pi.sh
 """
 import json
 import os
+import re
 import sqlite3
 import sys
+import textwrap
 
 import pandas as pd
 import matplotlib
@@ -78,9 +80,12 @@ SEUIL_RETARD_MOYEN = 5
 
 OBSERVATIONS_DB = "observations.db"
 ALERTES_FILE = "alertes.csv"
-# Détail des alertes dans le PDF : au plus 5 lignes + 1 ligne « … et N
-# autres », chacune tronquée pour ne pas déborder de la page (voir generer()).
-MAX_ALERTES_PDF = 5
+# Détail des alertes dans le PDF : 6 lignes de texte au plus (place
+# disponible dans la rangée), ligne « … et N autres » comprise. Une alerte
+# longue passe sur 2 lignes plutôt que d'être coupée là où se trouve
+# souvent l'information (« …nous attendons l'arrivée de l'ensemble de l'… »,
+# rapport du 08/12/2026) ; au-delà de 2 lignes, coupée en fin de mot.
+MAX_LIGNES_ALERTES_PDF = 6
 LARGEUR_LIGNE_ALERTE = 115
 PERTURBATIONS_FILE = "perturbations_detectees.csv"
 RAPPORTS_DIR = "rapports"
@@ -106,6 +111,26 @@ PERIODES = {
     "hebdomadaire": "Rapport hebdomadaire",
     "mensuel": "Rapport mensuel",
 }
+
+
+def lignes_alerte_pdf(gares, texte):
+    """Une alerte du détail PDF en 1 ou 2 lignes de LARGEUR_LIGNE_ALERTE
+    caractères au plus (2e ligne coupée en fin de mot au besoin). Retire
+    l'espace que les textes SNCF laissent avant une virgule ou un point
+    (« Lisieux , Heurt d'un sanglier »), et le préfixe « Train 851024 — »
+    quand le titre commence déjà par ce numéro (« 851024 du 08/12 : Train
+    court ») — les deux repérés sur le rapport du 08/12/2026."""
+    texte = re.sub(r"\s+([,.])", r"\1", str(texte))
+    numero = re.match(r"Trains? (\d+)", str(gares))
+    if numero and texte.startswith(numero.group(1)):
+        ligne = f"⚠ {texte}"
+    else:
+        ligne = f"⚠ {gares} — {texte}"
+    lignes = textwrap.wrap(ligne, LARGEUR_LIGNE_ALERTE, subsequent_indent="    ")
+    if len(lignes) > 2:
+        suite = " ".join(l.strip() for l in lignes[1:])
+        lignes = [lignes[0], "    " + textwrap.shorten(suite, LARGEUR_LIGNE_ALERTE - 4, placeholder=" …")]
+    return lignes
 
 
 def trajet_sens(trip_id, start_date, variantes, calendrier):
@@ -1162,15 +1187,22 @@ def generer(nom_periode, maintenant=None):
         # tronquées à la largeur de la page, le reste résumé en une ligne
         # (détail complet dans l'onglet Perturbations / Rapports du site).
         recentes = alertes_periode.sort_values("debut", ascending=False, na_position="last")
-        affichees = recentes.head(MAX_ALERTES_PDF)
+        blocs = []
+        lignes_utilisees = 0
+        for i, (_, a) in enumerate(recentes.iterrows()):
+            lignes = lignes_alerte_pdf(a["gares"], a["texte"])
+            # Réserve une ligne pour « … et N autres » s'il reste des alertes après celle-ci
+            besoin = len(lignes) + (1 if i + 1 < len(recentes) else 0)
+            if lignes_utilisees + besoin > MAX_LIGNES_ALERTES_PDF:
+                break
+            blocs.append(lignes)
+            lignes_utilisees += len(lignes)
         y = 1.0
-        for _, a in affichees.iterrows():
-            ligne = f"⚠ {a['gares']} — {a['texte']}"
-            if len(ligne) > LARGEUR_LIGNE_ALERTE:
-                ligne = ligne[:LARGEUR_LIGNE_ALERTE - 1] + "…"
-            ax_alertes.text(0, y, ligne, fontsize=8.5, va="top")
-            y -= 0.18
-        reste = len(alertes_periode) - len(affichees)
+        for lignes in blocs:
+            for ligne in lignes:
+                ax_alertes.text(0, y, ligne, fontsize=8.5, va="top")
+                y -= 0.18
+        reste = len(alertes_periode) - len(blocs)
         if reste:
             ax_alertes.text(0, y, f"… et {reste} autre(s) alerte(s) — détail sur le site, onglet Rapports.",
                             fontsize=8.5, va="top", style="italic")

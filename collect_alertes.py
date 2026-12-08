@@ -119,7 +119,10 @@ def nettoyer_texte(texte):
     "<p>Guichets fermés...</p>") — rien dans l'appli ne rend du HTML, donc les
     balises seraient affichées telles quelles sans ce nettoyage."""
     sans_balises = re.sub(r"<[^>]+>", " ", texte)
-    return " ".join(sans_balises.split())
+    # Les textes SNCF laissent parfois une espace avant la ponctuation
+    # (« Lisieux , Heurt d'un sanglier », « secteur de Lisieux . Nos
+    # équipes », 2026-12-07) — retirée ici, une fois pour toutes (PDF et site).
+    return re.sub(r"\s+([,.])", r"\1", " ".join(sans_balises.split()))
 
 
 def formater_horodatage(ts):
