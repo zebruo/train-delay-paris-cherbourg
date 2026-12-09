@@ -2011,8 +2011,8 @@ dans quizz.js. */
     max-width: 1180px;
     margin: 0 auto;
 }
-.bilan-titre { font-size: clamp(22px, 3.2vw, 32px); line-height: 1.15; margin: 0 0 6px; text-wrap: balance; }
-.bilan-sous-titre { color: var(--texte-attenue); margin: 0; font-size: 14px; }
+.bilan-titre { font-size: clamp(22px, 3.2vw, 32px); line-height: 1.15; margin: 0 0 6px; text-wrap: balance; text-align: center; }
+.bilan-sous-titre { color: var(--texte-attenue); margin: 0; font-size: 14px; text-align: center; text-wrap: balance; }
 .bilan-alerte { margin: 14px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--rouge-fond); }
 .bilan-alerte-calme { background: var(--pastille-fond); }
 .bilan-alerte-neutre { background: var(--bleu-fond); }
