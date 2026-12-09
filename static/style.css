@@ -2018,6 +2018,17 @@ dans quizz.js. */
 .bilan-alerte-neutre { background: var(--bleu-fond); }
 .bilan-sens { font-size: 14px; font-weight: 600; color: var(--texte-attenue); margin: 22px 0 6px; }
 .bilan-sens-bas { margin: 6px 0 0; text-align: right; }
+.bilan-fleche {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.3em; height: 1.3em; border-radius: 0.22em; vertical-align: -0.3em;
+    background: var(--texte-attenue); margin: 0 0.15em;
+}
+.bilan-fleche svg { width: 0.95em; height: 0.95em; fill: var(--fond-secondaire); }
+.bilan-fleche-gauche svg { transform: rotate(180deg); }
+.bilan-fleche-bas svg { transform: rotate(90deg); }
+.bilan-fleche-haut svg { transform: rotate(-90deg); }
+/* En-têtes de colonnes (écran étroit) : flèche sous le libellé, pour les deux sens. */
+.bilan-entetes .bilan-fleche { display: flex; margin: 3px auto 0; }
 .bilan-frise { position: relative; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
 .bilan-frise::before {
     /* Même trait que la frise principale (.frise-ligne-fond) : fin, gris. */

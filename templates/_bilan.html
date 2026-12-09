@@ -4,6 +4,12 @@
    contradictoires sur une même pastille étaient peu parlants, demande de
    l'utilisateur, 2026-12-08) ; l'évolution du dernier mois est dite en mots,
    sous le titre et dans le détail de la gare choisie. #}
+{#- Flèche de sens façon panneau de quai (pictogramme blanc dans un carré
+    arrondi, demande de l'utilisateur 2026-12-09) ; une seule forme, tournée
+    selon le sens (droite/gauche/bas/haut, voir .bilan-fleche-* dans style.css). #}
+{%- macro fleche(sens) -%}
+<span class="bilan-fleche bilan-fleche-{{ sens }}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M1 9h12V3l10 9-10 9v-6H1z"/></svg></span>
+{%- endmacro %}
 <section class="bilan">
 {% if bilan_vide %}
     <p class="info">Le bilan n'est pas encore disponible : il est calculé après la clôture de chaque mois.</p>
@@ -29,8 +35,8 @@
         </p>
     {% endif %}
 
-    <p class="bilan-sens">Vers Cherbourg →</p>
-    <div class="bilan-entetes"><span></span><span></span><span>Vers Cherbourg ↓</span><span>Vers Paris ↑</span></div>
+    <p class="bilan-sens">Vers Cherbourg {{ fleche("droite") }}</p>
+    <div class="bilan-entetes"><span></span><span></span><span>Vers Cherbourg {{ fleche("bas") }}</span><span>Vers Paris {{ fleche("haut") }}</span></div>
     <div class="bilan-frise">
         {% for g in bilan_gares %}
             <button type="button" class="bilan-gare {% if loop.index0 == bilan_gare_choisie %}choisie{% endif %}"
@@ -48,7 +54,7 @@
             </button>
         {% endfor %}
     </div>
-    <p class="bilan-sens bilan-sens-bas">← Vers Paris</p>
+    <p class="bilan-sens bilan-sens-bas">{{ fleche("gauche") }} Vers Paris</p>
 
     <div class="bilan-legende">
         <span><i class="bilan-vert"></i>{{ bilan_seuils[0] }}&nbsp;% ou moins</span>
