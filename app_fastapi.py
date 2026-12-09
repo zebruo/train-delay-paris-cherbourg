@@ -4040,8 +4040,13 @@ BILAN_PAS_GRADUATION = 10  # % entre deux repères de la graduation des barres
 # retard, %, étoiles) — au-delà du dernier seuil, 1 étoile (choix de
 # l'utilisateur, 2026-12-09 : 3 étoiles jusqu'à 15 %).
 BILAN_ETOILES = ((5, 5), (8, 4), (15, 3), (20, 2))
+# Barème affiché sous les étoiles : (étoiles, trains en retard, fréquence).
 BILAN_ETOILES_LEGENDE = (
-    (5, "rarement en retard"), (4, "peu"), (3, "parfois"), (2, "souvent"), (1, "très souvent"),
+    (5, "5 % ou moins", "moins de 1 sur 20"),
+    (4, "5 à 8 %", "environ 1 sur 15"),
+    (3, "8 à 15 %", "environ 1 sur 10"),
+    (2, "15 à 20 %", "environ 1 sur 6"),
+    (1, "plus de 20 %", "1 sur 5 ou pire"),
 )
 BILAN_LIAISON_MIN_TRAINS = 50
 # Distance approximative depuis Paris (km), codes de la colonne `sens` : ne

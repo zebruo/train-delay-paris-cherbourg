@@ -145,20 +145,18 @@
                 </div>
             {% endfor %}
         </div>
-        <p class="bilan-legende-etoiles">
-            {% for n, texte in bilan_liaisons_legende %}
-                <span>{{ etoiles(n) }} {{ texte }}</span>
-            {% endfor %}
-        </p>
-        <p class="bilan-note">
-            Note d'après la part des trains arrivés avec plus de 5 min de retard : 5 étoiles jusqu'à 5 %,
-            4 jusqu'à 8 %, 3 jusqu'à 15 %, 2 jusqu'à 20 %, 1 au-delà. Le retard est celui de la dernière
-            gare de la ligne desservie : le terminus pour Paris → Cherbourg, mais Mantes pour Paris → Rouen
-            ou Caen pour Rennes → Caen.
-            {% if bilan_liaisons_rares %}{{ bilan_liaisons_rares }} liaison{{ "s" if bilan_liaisons_rares > 1 }}
-            trop rare{{ "s" if bilan_liaisons_rares > 1 }} (moins de {{ bilan_liaisons_seuil }} trains)
-            ne {{ "sont" if bilan_liaisons_rares > 1 else "est" }} pas affichée{{ "s" if bilan_liaisons_rares > 1 }}.{% endif %}
-        </p>
+        <table class="bilan-bareme">
+            <thead><tr><th>Étoiles</th><th>Trains en retard</th></tr></thead>
+            <tbody>
+                {% for n, plage, frequence in bilan_liaisons_legende %}
+                    <tr><td>{{ etoiles(n) }}</td><td>{{ plage }} <span class="bilan-bareme-frequence">({{ frequence }})</span></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if bilan_liaisons_rares %}
+        <p class="bilan-note">{{ bilan_liaisons_rares }} liaison{{ "s" if bilan_liaisons_rares > 1 }} de moins de
+            {{ bilan_liaisons_seuil }} trains ne {{ "sont" if bilan_liaisons_rares > 1 else "est" }} pas affichée{{ "s" if bilan_liaisons_rares > 1 }}.</p>
+        {% endif %}
     </section>
     {% endif %}
 

@@ -2119,8 +2119,13 @@ dans quizz.js. */
 .bilan-etoiles-5 > span:first-child, .bilan-etoiles-4 > span:first-child { color: var(--pastille-texte); }
 .bilan-etoiles-3 > span:first-child { color: #f97316; }
 .bilan-etoiles-2 > span:first-child, .bilan-etoiles-1 > span:first-child { color: var(--rouge-texte); }
-.bilan-legende-etoiles { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; font-size: 13px; color: var(--texte-attenue); }
-.bilan-legende-etoiles .bilan-etoiles { font-size: 13px; letter-spacing: 1px; margin-right: 4px; }
+/* Barème des étoiles sous les deux colonnes (demande de l'utilisateur, 2026-12-09). */
+.bilan-bareme { width: auto; margin: 14px 0 0; border-collapse: collapse; font-size: 13px; color: var(--texte-attenue); background: none; }
+.bilan-bareme th, .bilan-bareme td { width: auto; text-align: left; border: 0; background: none; color: inherit; }
+.bilan-bareme th { font-weight: 600; padding: 0 18px 4px 0; }
+.bilan-bareme td { padding: 2px 18px 2px 0; }
+.bilan-bareme-frequence { opacity: 0.8; }
+.bilan-bareme .bilan-etoiles { font-size: 14px; letter-spacing: 1px; }
 .bilan-entetes { display: none; }
 @media (max-width: 760px) {
     .bilan-sens:not(.bilan-liaisons-sens) { display: none; }
