@@ -10,6 +10,8 @@
 {%- macro fleche(sens) -%}
 <span class="bilan-fleche bilan-fleche-{{ sens }}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M1 9h12V3l10 9-10 9v-6H1z"/></svg></span>
 {%- endmacro %}
+{#- .zone-bilan : conteneur qui défile, comme .zone-rapports (#zone-contenu est en overflow: hidden). #}
+<div class="zone-bilan">
 <section class="bilan">
 {% if bilan_vide %}
     <p class="info">Le bilan n'est pas encore disponible : il est calculé après la clôture de chaque mois.</p>
@@ -160,3 +162,4 @@
     </p>
 {% endif %}
 </section>
+</div>

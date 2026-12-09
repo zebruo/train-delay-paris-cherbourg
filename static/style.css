@@ -1276,6 +1276,7 @@ ajoutée le 2026-08-17 (même besoin). */
 .zone-train,
 .zone-jour-heure,
 .zone-rapports,
+.zone-bilan,
 .zone-quizz {
     flex: 1;
     min-height: 0;
