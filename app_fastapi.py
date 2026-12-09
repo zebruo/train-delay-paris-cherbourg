@@ -2957,6 +2957,7 @@ def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
         "barres_pct": barres_pct,
         "meilleur_creneau": meilleur,
         "pire_creneau": pire,
+        "seuils": (BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE),
         "gare_options": GARES_LIGNE_ORDRE,
     }
 

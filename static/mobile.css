@@ -23,8 +23,8 @@ là-bas) — un retard doit avoir la même couleur partout dans l'appli. */
     --accent: #b01678;
     --pastille-fond: rgba(33, 197, 94, 0.16);
     --pastille-texte: #16a34a;
-    --orange-fond: rgba(194, 65, 12, 0.14);
-    --orange-texte: #b35c00;
+    --orange-fond: rgba(249, 115, 22, 0.14);
+    --orange-texte: #f97316;
     --rouge-fond: rgba(239, 68, 68, 0.14);
     --rouge-texte: #dc2626;
 }
@@ -41,8 +41,8 @@ là-bas) — un retard doit avoir la même couleur partout dans l'appli. */
         --accent: #c21758;
         --pastille-fond: rgba(34, 197, 94, 0.2);
         --pastille-texte: #4ade80;
-        --orange-fond: rgba(194, 65, 12, 0.16);
-        --orange-texte: #f2985a;
+        --orange-fond: rgba(249, 115, 22, 0.14);
+        --orange-texte: #f97316;
         --rouge-fond: rgba(248, 113, 113, 0.14);
         --rouge-texte: #f87171;
     }
@@ -59,8 +59,8 @@ là-bas) — un retard doit avoir la même couleur partout dans l'appli. */
     --accent: #c21758;
     --pastille-fond: rgba(34, 197, 94, 0.2);
     --pastille-texte: #4ade80;
-    --orange-fond: rgba(194, 65, 12, 0.16);
-    --orange-texte: #f2985a;
+    --orange-fond: rgba(249, 115, 22, 0.14);
+    --orange-texte: #f97316;
     --rouge-fond: rgba(248, 113, 113, 0.14);
     --rouge-texte: #f87171;
 }
@@ -76,8 +76,8 @@ là-bas) — un retard doit avoir la même couleur partout dans l'appli. */
     --accent: #b01678;
     --pastille-fond: rgba(33, 197, 94, 0.16);
     --pastille-texte: #16a34a;
-    --orange-fond: rgba(194, 65, 12, 0.14);
-    --orange-texte: #b35c00;
+    --orange-fond: rgba(249, 115, 22, 0.14);
+    --orange-texte: #f97316;
     --rouge-fond: rgba(239, 68, 68, 0.14);
     --rouge-texte: #dc2626;
 }
@@ -327,6 +327,10 @@ conteneur) se désynchronisait des barres qu'elle est censée annoter. */
 /* Hachures diagonales en CSS pur (pas de Plotly côté mobile) — même signal
 que le desktop (jour_heure.js, marker.pattern shape:"/"), pas juste un gris
 uni qui pourrait passer inaperçu. */
+/* Légende des couleurs sous le graphique Tendances — mêmes entrées et même
+   orange (#f97316, aligné le 2026-12-09) que la légende de l'onglet Bilan. */
+.mobile-legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 12px; font-size: 11.5px; color: var(--texte-attenue); }
+.mobile-legende i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .mobile-barre-peu-fiable {
     background: repeating-linear-gradient(
         45deg,
