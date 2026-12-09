@@ -18,7 +18,7 @@
 {% if bilan_liaisons_colonnes %}
 <div class="mobile-carte">
     <p class="mobile-bilan-titre">Mon train arrive-t-il à l'heure ?</p>
-    <p class="mobile-info mobile-bilan-sous-titre">{{ bilan_periode }}</p>
+    <p class="mobile-info mobile-bilan-sous-titre">Étoiles selon la part des trains arrivés avec plus de 5 min de retard · {{ bilan_periode }}</p>
     <div class="mobile-toggle mobile-bilan-toggle">
         {% for sens_fleche, titre, liste in bilan_liaisons_colonnes %}
             <button type="button" class="{% if loop.first %}actif{% endif %}"
