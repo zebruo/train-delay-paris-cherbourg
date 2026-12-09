@@ -113,40 +113,51 @@
         regroupés par liaison (origine → terminus), cumul des mois clos ;
         placée après le détail de la gare choisie, qui dépend de la frise. #}
     {% if bilan_liaisons_colonnes %}
+    {#- Note en étoiles par liaison (_contexte_liaisons_bilan, app_fastapi.py) :
+        part des trains arrivés avec plus de 5 min de retard, détail chiffré
+        dans l'infobulle (demande de l'utilisateur 2026-12-09 : un usager doit
+        comprendre d'un coup d'œil). #}
+    {%- macro etoiles(n) -%}
+    <span class="bilan-etoiles bilan-etoiles-{{ n }}" role="img" aria-label="{{ n }} étoile{{ 's' if n > 1 }} sur 5"><span>{{ "★" * n }}</span><span>{{ "★" * (5 - n) }}</span></span>
+    {%- endmacro %}
     <section class="bilan-liaisons">
-        <h3>Par liaison <span>· quels trains ?</span></h3>
+        <h3>Par liaison <span>· mon train arrive-t-il à l'heure ?</span></h3>
         <p class="bilan-liaisons-sous-titre">
-            Part des passages avec plus de 5 min de retard dans les gares de la ligne, par liaison
-            (gare d'origine → terminus) · {{ bilan_periode }} · des plus touchées aux moins touchées
+            Plus il y a d'étoiles, moins le train arrive en retard · {{ bilan_periode }}
         </p>
         <div class="bilan-liaisons-colonnes">
-            {% for colonne in bilan_liaisons_colonnes %}
-                <div class="bilan-barres" style="--pas: {{ 100 * bilan_liaisons_graduations[1] / bilan_liaisons_echelle }}%">
-                    {% for l in colonne %}
-                        <div class="bilan-mois bilan-liaison" title="{{ l.nom }} : {{ l.circulations }} circulations">
-                            <span>{{ l.nom }}</span>
-                            <div><div class="bilan-barre bilan-{{ l.niveau }}" style="width:{{ l.largeur }}%"></div></div>
-                            <span>{{ l.pct }}&nbsp;%</span>
-                        </div>
-                    {% endfor %}
-                    <div class="bilan-mois bilan-liaison bilan-graduation" aria-hidden="true">
-                        <span></span>
-                        <div>
-                            {% for v in bilan_liaisons_graduations %}
-                                <span style="left: {{ 100 * v / bilan_liaisons_echelle }}%">{{ v }}{% if loop.last %}&nbsp;%{% endif %}</span>
-                            {% endfor %}
-                        </div>
-                        <span></span>
+            {% for sens_fleche, titre, liste in bilan_liaisons_colonnes %}
+                <div>
+                    <div class="bilan-sens bilan-liaisons-sens">
+                        {% if sens_fleche == "gauche" %}{{ fleche(sens_fleche) }}{% endif %}
+                        {{ titre }}
+                        {% if sens_fleche == "droite" %}{{ fleche(sens_fleche) }}{% endif %}
+                    </div>
+                    <div class="bilan-barres">
+                        {% for l in liste %}
+                            <div class="bilan-liaison{% if l.principale %} bilan-liaison-principale{% endif %}"
+                                 title="{{ l.nom }} : {{ l.en_retard }} train{{ 's' if l.en_retard > 1 }} sur {{ '{:,}'.format(l.trains).replace(',', ' ') }} arrivé{{ 's' if l.en_retard > 1 }} avec plus de 5 min de retard">
+                                <span>{{ l.nom }}</span>
+                                {{ etoiles(l.etoiles) }}
+                            </div>
+                        {% endfor %}
                     </div>
                 </div>
             {% endfor %}
         </div>
+        <p class="bilan-legende-etoiles">
+            {% for n, texte in bilan_liaisons_legende %}
+                <span>{{ etoiles(n) }} {{ texte }}</span>
+            {% endfor %}
+        </p>
         <p class="bilan-note">
+            Note d'après la part des trains arrivés avec plus de 5 min de retard : 5 étoiles jusqu'à 5 %,
+            4 jusqu'à 8 %, 3 jusqu'à 15 %, 2 jusqu'à 20 %, 1 au-delà. Le retard est celui de la dernière
+            gare de la ligne desservie : le terminus pour Paris → Cherbourg, mais Mantes pour Paris → Rouen
+            ou Caen pour Rennes → Caen.
             {% if bilan_liaisons_rares %}{{ bilan_liaisons_rares }} liaison{{ "s" if bilan_liaisons_rares > 1 }}
-            trop rare{{ "s" if bilan_liaisons_rares > 1 }} (moins de {{ bilan_liaisons_seuil }} circulations)
-            ne {{ "sont" if bilan_liaisons_rares > 1 else "est" }} pas affichée{{ "s" if bilan_liaisons_rares > 1 }}. {% endif %}Seules
-            les gares de la ligne sont comptées : pour une liaison venue d'ailleurs (Rennes → Caen), ce sont
-            les dernières gares du trajet, là où le retard s'est accumulé.
+            trop rare{{ "s" if bilan_liaisons_rares > 1 }} (moins de {{ bilan_liaisons_seuil }} trains)
+            ne {{ "sont" if bilan_liaisons_rares > 1 else "est" }} pas affichée{{ "s" if bilan_liaisons_rares > 1 }}.{% endif %}
         </p>
     </section>
     {% endif %}

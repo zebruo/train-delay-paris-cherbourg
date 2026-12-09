@@ -2108,11 +2108,22 @@ dans quizz.js. */
 .bilan-liaisons h3 span { font-weight: 400; font-size: 14px; color: var(--texte-attenue); }
 .bilan-liaisons-sous-titre { color: var(--texte-attenue); margin: 0 0 12px; font-size: 14px; }
 .bilan-liaisons-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
-.bilan-mois.bilan-liaison { grid-template-columns: 11.5em minmax(0, 1fr) 3.2em; margin: 3px 0; }
+.bilan-liaisons-sens { margin: 0 0 6px; }
+.bilan-liaison { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; font-size: 15px; }
 .bilan-liaison > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bilan-liaison-principale > span:first-child { font-weight: 700; }
+/* Étoiles : pleines dans la couleur du niveau (vert 4-5, orange 3, rouge 1-2,
+   mêmes couleurs que la frise), vides en gris. */
+.bilan-etoiles { white-space: nowrap; font-size: 18px; letter-spacing: 2px; line-height: 1; }
+.bilan-etoiles > span:last-child { color: color-mix(in srgb, var(--texte) 18%, transparent); }
+.bilan-etoiles-5 > span:first-child, .bilan-etoiles-4 > span:first-child { color: var(--pastille-texte); }
+.bilan-etoiles-3 > span:first-child { color: #f97316; }
+.bilan-etoiles-2 > span:first-child, .bilan-etoiles-1 > span:first-child { color: var(--rouge-texte); }
+.bilan-legende-etoiles { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; font-size: 13px; color: var(--texte-attenue); }
+.bilan-legende-etoiles .bilan-etoiles { font-size: 13px; letter-spacing: 1px; margin-right: 4px; }
 .bilan-entetes { display: none; }
 @media (max-width: 760px) {
-    .bilan-sens { display: none; }
+    .bilan-sens:not(.bilan-liaisons-sens) { display: none; }
     .bilan-entetes {
         display: grid; grid-template-columns: calc(42% - 8px) 18px minmax(0, 1fr) minmax(0, 1fr);
         gap: 0 8px; padding: 0 6px; margin-top: 20px; font-size: 12px; font-weight: 600;

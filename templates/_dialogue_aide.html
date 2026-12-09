@@ -370,24 +370,26 @@
     </section>
 
     <section class="aide-section">
-        <h4>Par liaison : quels trains ?</h4>
+        <h4>Par liaison : mon train arrive-t-il à l'heure ?</h4>
         <p>
-            Sous le détail de la gare choisie, les mêmes passages sont regroupés par liaison (gare
-            d'origine → terminus du train), de la plus touchée à la moins touchée, sur tous les mois clos.
+            Sous le détail de la gare choisie, chaque liaison (gare d'origine → terminus du train) reçoit
+            une note de 1 à 5 étoiles, d'après la part de ses trains arrivés avec plus de 5 min de retard,
+            sur tous les mois clos. Deux colonnes, vers Cherbourg et vers Paris, des plus fiables aux moins
+            fiables.
         </p>
         <div class="aide-exemple">
-            Rennes → Caen affiche 18 % : sur les passages de ces trains dans les gares de la ligne<br>
-            (Lison, Bayeux, Caen), près d'un sur cinq avait plus de 5 min de retard.<br>
-            → Mêmes couleurs que la frise. Les liaisons de moins de 10 circulations ne sont pas affichées.
+            ★★★★★ 5 % ou moins · ★★★★ jusqu'à 8 % · ★★★ jusqu'à 15 % · ★★ jusqu'à 20 % · ★ au-delà<br>
+            Paris → Cherbourg a 3 étoiles : environ 1 train sur 7 arrive à Cherbourg avec plus de 5 min de retard.<br>
+            → Le détail (« 144 trains sur 1 069 ») s'affiche au survol. Les liaisons de moins de 50 trains ne sont pas affichées.
         </div>
         <p class="aide-utilite">
             Utile pour : repérer les trains à éviter quand plusieurs relient les mêmes gares, par exemple
-            Rouen → Caen (17 %) contre Lisieux → Caen (2 %).
+            Rouen → Caen (2 étoiles) contre Lisieux → Caen (5 étoiles).
         </p>
         <p class="aide-pourquoi">
-            Pourquoi seulement les gares de la ligne ? Le suivi ne couvre que l'axe Paris–Cherbourg. Pour
-            une liaison venue d'ailleurs, ce sont les dernières gares de son trajet, là où le retard s'est
-            déjà accumulé : elle paraît donc un peu moins fiable que sur l'ensemble de son parcours.
+            Pourquoi « arrivé » ? Le retard s'accumule le long du trajet : c'est à l'arrivée qu'il compte pour
+            le voyageur. Le suivi ne couvre que l'axe Paris–Cherbourg : l'arrivée est donc la dernière gare
+            de la ligne desservie, le terminus pour Paris → Cherbourg, mais Mantes pour Paris → Rouen.
         </p>
     </section>
 

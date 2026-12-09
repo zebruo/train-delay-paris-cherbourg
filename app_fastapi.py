@@ -4029,6 +4029,23 @@ BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE = 5, 10
 # Évolution signalée à partir de 2 points d'écart (dernier mois vs précédent).
 BILAN_ECART_SIGNALE = 2
 BILAN_PAS_GRADUATION = 10  # % entre deux repères de la graduation des barres
+# Section « Par liaison » : (part max. de trains arrivés avec plus de 5 min de
+# retard, %, étoiles) — au-delà du dernier seuil, 1 étoile (choix de
+# l'utilisateur, 2026-12-09 : 3 étoiles jusqu'à 15 %).
+BILAN_ETOILES = ((5, 5), (8, 4), (15, 3), (20, 2))
+BILAN_ETOILES_LEGENDE = (
+    (5, "rarement en retard"), (4, "peu"), (3, "parfois"), (2, "souvent"), (1, "très souvent"),
+)
+BILAN_LIAISON_MIN_TRAINS = 50
+# Distance approximative depuis Paris (km), codes de la colonne `sens` : ne
+# sert qu'à ranger une liaison vers Cherbourg (destination plus loin de
+# Paris que l'origine, ex : Rouen → Caen) ou vers Paris (Rennes → Caen).
+KM_DEPUIS_PARIS = {
+    "PARIS": 0, "MANTE": 57, "VERNO": 80, "EVREU": 108, "OISSE": 125, "ELBEU": 127,
+    "ROUEN": 136, "SERQU": 152, "BERNA": 160, "LISIE": 191, "TROUV": 219, "CAEN": 239,
+    "BAYEU": 268, "LISON": 288, "ST-LÔ": 310, "CAREN": 315, "COUTA": 340, "VALOG": 344,
+    "GRANV": 370, "CHERB": 371, "DOLDE": 400, "RENNE": 450,
+}
 SCHEMA_BILAN_GARES = """
 CREATE TABLE IF NOT EXISTS bilan_gares_mensuel (
     mois TEXT NOT NULL,
@@ -4052,6 +4069,7 @@ CREATE TABLE IF NOT EXISTS bilan_liaisons_mensuel (
     circulations INTEGER NOT NULL,
     passages INTEGER NOT NULL,
     retard_5 INTEGER NOT NULL,
+    arrivee_5 INTEGER NOT NULL,
     arrivee_confirmee INTEGER NOT NULL,
     calcule_le TEXT NOT NULL,
     PRIMARY KEY (mois, liaison)
@@ -4089,7 +4107,10 @@ def _sens_sur_axe(passages_circulation):
 
 def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
     """({(sens, gare): [passages, > 5 min, >= 1 min]},
-    {liaison: [circulations, passages, > 5 min]}) pour un mois clos.
+    {liaison: [circulations, passages, > 5 min, arrivées > 5 min]}) pour un
+    mois clos. « Arrivée » = dernière gare de la ligne desservie par la
+    circulation (moins d'arrêts restants) : le terminus pour Paris →
+    Cherbourg, Mantes pour Paris → Rouen.
     Passage = (trip_id, start_date, gare) d'une des 11 gares de la ligne,
     dernier relevé de la période avec un retard connu, retard = pire de
     l'arrivée et du départ (_EXPR_RETARD_S) — mêmes règles que Rapports.
@@ -4146,10 +4167,12 @@ def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
     for cle, passages in par_circulation.items():
         liaison = liaison_par_circulation.get(cle)
         if liaison:
-            compte = liaisons.setdefault(liaison, [0, 0, 0])
+            compte = liaisons.setdefault(liaison, [0, 0, 0, 0])
             compte[0] += 1
             compte[1] += len(passages)
             compte[2] += sum(retard_min > SEUIL_RETARD_MOYEN for _, _, retard_min in passages)
+            arrivee = min(passages, key=lambda p: p[1] if p[1] is not None else float("inf"))
+            compte[3] += arrivee[2] > SEUIL_RETARD_MOYEN
         sens = _sens_sur_axe(passages)
         if sens is None:
             continue
@@ -4169,6 +4192,10 @@ def mettre_a_jour_bilan_gares(connexion, maintenant_utc=None):
     aux lignes de gares déjà figées). Renvoie la liste des mois ajoutés."""
     maintenant_utc = maintenant_utc if maintenant_utc is not None else pd.Timestamp.now(tz="UTC")
     connexion.execute(SCHEMA_BILAN_GARES)
+    colonnes_liaisons = {r[1] for r in connexion.execute("PRAGMA table_info(bilan_liaisons_mensuel)")}
+    if colonnes_liaisons and "arrivee_5" not in colonnes_liaisons:
+        # Ancien schéma (sans arrivee_5, 2026-12-09) : table recalculée en entier.
+        connexion.execute("DROP TABLE bilan_liaisons_mensuel")
     connexion.execute(SCHEMA_BILAN_LIAISONS)
     deja = {r[0] for r in connexion.execute("SELECT DISTINCT mois FROM bilan_gares_mensuel")}
     deja_liaisons = {r[0] for r in connexion.execute("SELECT DISTINCT mois FROM bilan_liaisons_mensuel")}
@@ -4195,10 +4222,10 @@ def mettre_a_jour_bilan_gares(connexion, maintenant_utc=None):
                 if mois not in deja_liaisons:
                     connexion.executemany(
                         "INSERT OR REPLACE INTO bilan_liaisons_mensuel "
-                        "(mois, liaison, circulations, passages, retard_5, arrivee_confirmee, calcule_le) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        [(mois, liaison, c, n, r5, int(avec_filtre), calcule_le)
-                         for liaison, (c, n, r5) in liaisons.items()],
+                        "(mois, liaison, circulations, passages, retard_5, arrivee_5, arrivee_confirmee, calcule_le) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        [(mois, liaison, c, n, r5, a5, int(avec_filtre), calcule_le)
+                         for liaison, (c, n, r5, a5) in liaisons.items()],
                     )
             ajoutes.append(mois)
         debut_local = fin_local
@@ -4324,45 +4351,55 @@ def _nom_liaison(code):
     return " → ".join(NOMS_COURTS_LIAISON.get(c.strip(), c.strip()) for c in code.split("→"))
 
 
+def _etoiles_liaison(pct):
+    """Nombre d'étoiles (1 à 5) d'une liaison d'après la part (%, entier) de
+    ses trains arrivés avec plus de 5 min de retard (BILAN_ETOILES)."""
+    return next((etoiles for seuil, etoiles in BILAN_ETOILES if pct <= seuil), 1)
+
+
 def _contexte_liaisons_bilan(connexion):
     """Section « Par liaison » du Bilan : cumul de tous les mois figés dans
-    bilan_liaisons_mensuel, part des passages > 5 min par liaison, de la
-    plus touchée à la moins touchée, en deux colonnes. Liaisons de moins de
-    SEUIL_FIABLE circulations écartées (seulement comptées dans la note).
-    Échelle propre à la section (pire liaison arrondie à la dizaine
-    supérieure, même règle que _echelle_barres_bilan). {} si la table est
-    absente ou vide (section masquée)."""
+    bilan_liaisons_mensuel, note en étoiles d'après la part des trains
+    arrivés (dernière gare de la ligne desservie) avec plus de 5 min de
+    retard. Deux colonnes, vers Cherbourg / vers Paris selon que la
+    destination est plus loin de Paris que l'origine (KM_DEPUIS_PARIS), des
+    plus fiables aux moins fiables. Liaisons de moins de
+    BILAN_LIAISON_MIN_TRAINS trains (ou de gare inconnue) écartées, seulement
+    comptées dans la note. {} si la table est absente, d'un ancien schéma
+    (avant recalcul par le cron) ou vide : section masquée."""
     try:
         lignes = connexion.execute(
-            "SELECT liaison, SUM(circulations), SUM(passages), SUM(retard_5) "
+            "SELECT liaison, SUM(circulations), SUM(arrivee_5) "
             "FROM bilan_liaisons_mensuel GROUP BY liaison"
         ).fetchall()
     except sqlite3.OperationalError:
         return {}
-    fiables = sorted(
-        (l for l in lignes if l[1] >= SEUIL_FIABLE and l[2]),
-        key=lambda l: (-l[3] / l[2], l[0]),
-    )
-    if not fiables:
-        return {}
-    liaisons = []
-    for code, circulations, passages, retard_5 in fiables:
-        pct = round(100 * retard_5 / passages)
-        liaisons.append({
-            "nom": _nom_liaison(code), "circulations": circulations, "pct": pct,
-            "niveau": _niveau_bilan(pct),
+    colonnes = {SENS_VERS_CHERBOURG: [], SENS_VERS_PARIS: []}
+    for code, trains, en_retard in lignes:
+        origine, _, destination = (c.strip() for c in code.partition("→"))
+        if trains < BILAN_LIAISON_MIN_TRAINS or origine not in KM_DEPUIS_PARIS or destination not in KM_DEPUIS_PARIS:
+            continue
+        pct = round(100 * en_retard / trains)
+        etoiles = _etoiles_liaison(pct)
+        sens = SENS_VERS_CHERBOURG if KM_DEPUIS_PARIS[destination] > KM_DEPUIS_PARIS[origine] else SENS_VERS_PARIS
+        colonnes[sens].append({
+            "nom": _nom_liaison(code), "trains": trains, "en_retard": en_retard,
+            "pct_exact": 100 * en_retard / trains, "etoiles": etoiles,
+            "classe": "vert" if etoiles >= 4 else ("orange" if etoiles == 3 else "rouge"),
+            "principale": {origine, destination} == {"PARIS", "CHERB"},
         })
-    pire = max(l["pct"] for l in liaisons)
-    echelle = max(BILAN_PAS_GRADUATION, -(-pire // BILAN_PAS_GRADUATION) * BILAN_PAS_GRADUATION)
-    for l in liaisons:
-        l["largeur"] = max(1.5, 100 * l["pct"] / echelle)
-    moitie = -(-len(liaisons) // 2)
+    if not any(colonnes.values()):
+        return {}
+    for liste in colonnes.values():
+        liste.sort(key=lambda l: (-l["etoiles"], l["pct_exact"], l["nom"]))
     return {
-        "bilan_liaisons_colonnes": [liaisons[:moitie], liaisons[moitie:]],
-        "bilan_liaisons_rares": len(lignes) - len(fiables),
-        "bilan_liaisons_seuil": SEUIL_FIABLE,
-        "bilan_liaisons_echelle": echelle,
-        "bilan_liaisons_graduations": list(range(0, echelle + 1, BILAN_PAS_GRADUATION)),
+        "bilan_liaisons_colonnes": [
+            ("droite", "Vers Cherbourg", colonnes[SENS_VERS_CHERBOURG]),
+            ("gauche", "Vers Paris", colonnes[SENS_VERS_PARIS]),
+        ],
+        "bilan_liaisons_rares": len(lignes) - sum(len(l) for l in colonnes.values()),
+        "bilan_liaisons_seuil": BILAN_LIAISON_MIN_TRAINS,
+        "bilan_liaisons_legende": BILAN_ETOILES_LEGENDE,
     }
 
 
