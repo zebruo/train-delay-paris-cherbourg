@@ -2020,8 +2020,9 @@ dans quizz.js. */
 .bilan-sens-bas { margin: 6px 0 0; text-align: right; }
 .bilan-frise { position: relative; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
 .bilan-frise::before {
-    content: ""; position: absolute; left: 4%; right: 4%; top: 69px; height: 4px;
-    background: var(--texte); border-radius: 2px; opacity: 0.75;
+    /* Même trait que la frise principale (.frise-ligne-fond) : fin, gris. */
+    content: ""; position: absolute; left: 4%; right: 4%; top: 69.5px; height: 3px;
+    background: var(--bordure);
 }
 .bilan-gare {
     all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center;
@@ -2036,8 +2037,10 @@ dans quizz.js. */
 }
 .bilan-val b { font-size: clamp(16px, 1.9vw, 21px); white-space: nowrap; }
 .bilan-point {
-    width: 18px; height: 18px; border-radius: 50%; background: var(--fond-secondaire);
-    border: 4px solid var(--texte); margin: 6px 0; position: relative; z-index: 1; box-sizing: border-box;
+    /* Même point que la frise principale (.frise-point : plein, contour fin)
+       mais neutre : la couleur est portée par les pastilles des deux sens. */
+    width: 15px; height: 15px; border-radius: 50%; background: var(--texte-attenue);
+    border: 1px solid var(--bordure); margin: 7.5px 0; position: relative; z-index: 1; box-sizing: border-box;
 }
 .bilan-gare.choisie .bilan-point { border-color: var(--accent); background: var(--accent); }
 .bilan-nom { font-size: 13px; font-weight: 600; line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; margin-bottom: 6px; }
@@ -2079,13 +2082,13 @@ dans quizz.js. */
         color: var(--texte-attenue); text-align: center;
     }
     .bilan-frise { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    .bilan-frise::before { left: calc(42% + 7px); right: auto; top: 12px; bottom: 12px; width: 4px; height: auto; }
+    .bilan-frise::before { left: calc(42% + 7.5px); right: auto; top: 12px; bottom: 12px; width: 3px; height: auto; }
     .bilan-gare {
         display: grid; grid-template-columns: calc(42% - 8px) 18px minmax(0, 1fr) minmax(0, 1fr);
         grid-template-areas: "nom point vc vp"; gap: 0 8px; align-items: center; padding: 4px 6px; text-align: left;
     }
     .bilan-gare .bilan-nom { grid-area: nom; min-height: 0; margin: 0; justify-content: flex-end; text-align: right; }
-    .bilan-gare .bilan-point { grid-area: point; margin: 0; }
+    .bilan-gare .bilan-point { grid-area: point; margin: 0; justify-self: center; }
     .bilan-gare .bilan-vc { grid-area: vc; }
     .bilan-gare .bilan-vp { grid-area: vp; }
     .bilan-detail { grid-template-columns: minmax(0, 1fr); }
