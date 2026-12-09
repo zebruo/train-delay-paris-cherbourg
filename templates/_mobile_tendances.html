@@ -23,14 +23,14 @@
 {% if meilleur_creneau or pire_creneau %}
 <div class="mobile-callouts">
     {% if meilleur_creneau %}
-    <div class="mobile-callout mobile-callout-bon">
+    <div class="mobile-callout mobile-callout-{{ meilleur_creneau.niveau }}">
         <div class="mobile-callout-label">Meilleur créneau</div>
         <div class="mobile-callout-val">{{ meilleur_creneau.label }}</div>
         <div class="mobile-callout-detail">~{{ meilleur_creneau.pct|round|int }} % de retards de plus de 5 min</div>
     </div>
     {% endif %}
     {% if pire_creneau %}
-    <div class="mobile-callout mobile-callout-mauvais">
+    <div class="mobile-callout mobile-callout-{{ pire_creneau.niveau }}">
         <div class="mobile-callout-label">Créneau le plus perturbé</div>
         <div class="mobile-callout-val">{{ pire_creneau.label }}</div>
         <div class="mobile-callout-detail">~{{ pire_creneau.pct|round|int }} % de retards de plus de 5 min</div>

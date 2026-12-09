@@ -239,8 +239,11 @@ celle du thème vers lequel on bascule (pas celui actif) est visible via
     border-radius: 14px;
     padding: 13px 14px;
 }
-.mobile-callout-bon { background: var(--pastille-fond); }
-.mobile-callout-mauvais { background: var(--orange-fond); }
+/* Couleur selon la valeur du créneau (vert/orange/rouge, mêmes seuils que
+   les barres et l'onglet Bilan), posée par calculer_contexte_tendances_mobile. */
+.mobile-callout-vert { background: var(--pastille-fond); }
+.mobile-callout-orange { background: var(--orange-fond); }
+.mobile-callout-rouge { background: var(--rouge-fond); }
 .mobile-callout-label {
     font-size: 10.5px;
     font-weight: 600;
@@ -248,12 +251,9 @@ celle du thème vers lequel on bascule (pas celui actif) est visible via
     letter-spacing: .02em;
     margin-bottom: 5px;
 }
-.mobile-callout-bon .mobile-callout-label,
-.mobile-callout-bon .mobile-callout-val,
-.mobile-callout-bon .mobile-callout-detail { color: var(--pastille-texte); }
-.mobile-callout-mauvais .mobile-callout-label,
-.mobile-callout-mauvais .mobile-callout-val,
-.mobile-callout-mauvais .mobile-callout-detail { color: var(--orange-texte); }
+.mobile-callout-vert :is(.mobile-callout-label, .mobile-callout-val, .mobile-callout-detail) { color: var(--pastille-texte); }
+.mobile-callout-orange :is(.mobile-callout-label, .mobile-callout-val, .mobile-callout-detail) { color: var(--orange-texte); }
+.mobile-callout-rouge :is(.mobile-callout-label, .mobile-callout-val, .mobile-callout-detail) { color: var(--rouge-texte); }
 .mobile-callout-val { font-size: 15px; font-weight: 800; }
 .mobile-callout-detail { font-size: 10.5px; margin-top: 2px; }
 

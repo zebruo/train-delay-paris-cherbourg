@@ -2945,6 +2945,13 @@ def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
             niveau = _niveau_bilan(round(b["valeur"]))
             b["classe_couleur"] = "verte" if niveau == "vert" else niveau  # classes mobile.css
     meilleur, pire = _meilleur_et_pire_creneau(stats, labels, granularite)
+    # Couleur des deux cases selon LEUR valeur, même règle que les barres
+    # (avant : « meilleur » toujours vert, « plus perturbé » toujours orange,
+    # incohérent avec une barre rouge à 19 % — remarque de l'utilisateur,
+    # 2026-12-09). Une case verte = un créneau vraiment bon.
+    for creneau in (meilleur, pire):
+        if creneau is not None:
+            creneau["niveau"] = _niveau_bilan(round(creneau["pct"]))
     return {
         "granularite": granularite,
         "barres_pct": barres_pct,
