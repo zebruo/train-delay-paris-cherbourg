@@ -4,9 +4,6 @@
    dans mobile.js), puis la frise en tableau (une ligne par gare, une pastille
    par sens). Pas de détail mois par mois : réservé au desktop. Toucher une
    liaison déplie son détail chiffré (pas de survol sur téléphone). #}
-{%- macro fleche(sens) -%}
-<span class="mobile-bilan-fleche mobile-bilan-fleche-{{ sens }}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M1 9h12V3l10 9-10 9v-6H1z"/></svg></span>
-{%- endmacro %}
 {%- macro etoiles(n) -%}
 <span class="mobile-etoiles mobile-etoiles-{{ n }}" role="img" aria-label="{{ n }} étoile{{ 's' if n > 1 }} sur 5"><span>{{ "★" * n }}</span><span>{{ "★" * (5 - n) }}</span></span>
 {%- endmacro %}
@@ -21,7 +18,7 @@
         {% for sens_fleche, titre, liste in bilan_liaisons_colonnes %}
             <button type="button" class="{% if loop.first %}actif{% endif %}"
                     onclick="basculerSensBilanMobile(this, {{ loop.index0 }})">
-                {% if sens_fleche == "gauche" %}{{ fleche(sens_fleche) }} {% endif %}{{ titre }}{% if sens_fleche == "droite" %} {{ fleche(sens_fleche) }}{% endif %}
+                {{ titre }}
             </button>
         {% endfor %}
     </div>
@@ -50,19 +47,24 @@
 <div class="mobile-carte">
     <p class="mobile-bilan-titre">Gare par gare</p>
     <p class="mobile-info mobile-bilan-sous-titre">Part des passages avec plus de 5 min de retard · {{ bilan_periode }}</p>
+    {#- Frise verticale : nom de la gare | point sur la ligne | pastille vers
+        Cherbourg | pastille vers Paris (comme la frise desktop en petit écran). #}
     <div class="mobile-bilan-gare mobile-bilan-entetes" aria-hidden="true">
-        <span></span>
-        <span>Vers Cherbourg<br>{{ fleche("droite") }}</span>
-        <span>Vers Paris<br>{{ fleche("gauche") }}</span>
+        <span></span><span></span>
+        <span>Vers Cherbourg</span>
+        <span>Vers Paris</span>
     </div>
+    <div class="mobile-bilan-frise">
     {% for g in bilan_gares %}
         <div class="mobile-bilan-gare">
             <span>{{ g.nom_court }}</span>
+            <span class="mobile-bilan-point"></span>
             {% for s in (g.vc, g.vp) %}
                 <span>{% if s.pct is not none %}<span class="mobile-bilan-pastille mobile-bilan-{{ s.niveau }}"
                     title="{{ s.passages }} passages">{{ s.pct }}&nbsp;%</span>{% else %}–{% endif %}</span>
             {% endfor %}
         </div>
     {% endfor %}
+    </div>
 </div>
 {% endif %}
