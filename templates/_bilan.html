@@ -64,10 +64,8 @@
                 <div class="bilan-bloc">
                     <h4>{{ sens }}</h4>
                     {% if s.passages %}
-                        <p>Passages sans retard : <b>{{ s.sans_retard }} / {{ s.passages }}</b>
-                           <span class="stat-attenue">({{ s.pct_sans_retard_texte }}&nbsp;% strict —</span>
-                           <span class="pastille bilan-pastille-{{ s.niveau }}">{{ s.pct_sans_retard_tolerant_texte }}&nbsp;%</span>
-                           <span class="stat-attenue">en tolérant les perturbations mineures ≤ 5 min)</span></p>
+                        <p><span class="pastille bilan-pastille-{{ s.niveau }}">{{ s.pct }}&nbsp;%</span>
+                           des {{ "{:,}".format(s.passages).replace(",", " ") }} passages ont plus de 5 min de retard.</p>
                         {% if s.evolution %}
                             <p>{{ bilan_dernier_mois|capitalize }} : <b>{{ s.evolution.dernier }}&nbsp;%</b>,
                                {% if s.evolution.tendance == "hausse" %}<span class="bilan-hausse">en hausse</span>

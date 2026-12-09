@@ -4098,11 +4098,6 @@ def _pct_arrondi(compte):
     return round(100 * compte[1] / compte[0]) if compte[0] else None
 
 
-def _pct_une_decimale(numerateur, denominateur):
-    """« 94,7 » : même format que pct_sans_perturbation_texte."""
-    return f"{100 * numerateur / denominateur:.1f}".replace(".", ",") if denominateur else None
-
-
 def _liste_texte(elements):
     if len(elements) == 1:
         return elements[0]
@@ -4154,16 +4149,11 @@ def _stats_gare_sens(comptes, mois_liste, avec_annee, comparable, sens, gare):
         })
     evolution = _evolution_bilan(par_mois[-1], par_mois[-2]) if comparable else None
     pct = _pct_arrondi(total)
-    # Même présentation que « Trajets sans perturbation » (_stats.html) :
-    # « 4312 / 4555 (94,7 % strict — 95,0 % en tolérant les perturbations
-    # mineures ≤ 5 min) » — demande de l'utilisateur, 2026-12-09. Strict =
-    # aucun retard d'au moins une minute.
-    sans_retard, sans_retard_tolerant = total[0] - total[2], total[0] - total[1]
+    # Le détail reprend le chiffre de la frise (part > 5 min) : le format
+    # « X / N sans retard (95,0 %) » montrait le même fait à l'envers à côté
+    # de « 5 % » — retour demandé par l'utilisateur, 2026-12-09.
     return {
         "passages": total[0], "pct": pct,
-        "sans_retard": sans_retard,
-        "pct_sans_retard_texte": _pct_une_decimale(sans_retard, total[0]),
-        "pct_sans_retard_tolerant_texte": _pct_une_decimale(sans_retard_tolerant, total[0]),
         "niveau": _niveau_bilan(pct), "mois": detail_mois, "evolution": evolution,
     }
 
