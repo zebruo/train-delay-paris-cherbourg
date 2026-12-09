@@ -847,13 +847,14 @@ celles, plus petites, prévues pour un usage en ligne dans une liste. */
 .mobile-etoiles-2 > span:first-child, .mobile-etoiles-1 > span:first-child { color: var(--rouge-texte); }
 .mobile-bilan-legende { display: flex; flex-direction: column; gap: 3px; margin-top: 12px; font-size: 12px; color: var(--texte-attenue); }
 .mobile-bilan-legende .mobile-etoiles { font-size: 12px; margin-right: 6px; }
-/* Frise verticale : nom | point | vers Cherbourg | vers Paris. Colonnes en
-   px (pas en em) pour que l'en-tête (11px) et les lignes (14px) s'alignent ;
-   la ligne verticale passe au centre de la colonne du point, repérée depuis
-   la droite : 70 + 6 + 80 + 6 + 14/2 = 169px. */
+/* Frise verticale : nom | point | vers Cherbourg | vers Paris. Colonnes
+   fixes en px (l'en-tête en 11px et les lignes en 14px s'alignent), bloc
+   centré dans la carte (justify-content). Le trait vertical est dessiné par
+   chaque ligne dans la colonne du point (.mobile-bilan-rail), demi-trait
+   pour la première et la dernière gare. */
 .mobile-bilan-gare {
-    display: grid; grid-template-columns: minmax(0, 1fr) 14px 80px 70px; gap: 0 6px;
-    align-items: center; padding: 4px 0; font-size: 14px;
+    display: grid; grid-template-columns: 108px 14px 80px 70px; gap: 0 6px;
+    justify-content: center; align-items: center; padding: 4px 0; font-size: 14px;
 }
 .mobile-bilan-gare > span:first-child { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mobile-bilan-gare > span:nth-child(n+3) { text-align: center; }
@@ -867,13 +868,14 @@ celles, plus petites, prévues pour un usage en ligne dans une liste. */
 .mobile-bilan-fleche svg { width: 1em; height: 1em; fill: var(--fond-secondaire); }
 .mobile-bilan-fleche-bas svg { transform: rotate(90deg); }
 .mobile-bilan-fleche-haut svg { transform: rotate(-90deg); }
-.mobile-bilan-frise { position: relative; }
-.mobile-bilan-frise::before {
-    content: ""; position: absolute; top: 16px; bottom: 16px; right: calc(169px - 1.5px);
-    width: 3px; background: var(--bordure);
+.mobile-bilan-rail {
+    align-self: stretch; margin: -4px 0; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(var(--bordure), var(--bordure)) center / 3px 100% no-repeat;
 }
+.mobile-bilan-frise .mobile-bilan-gare:first-child .mobile-bilan-rail { background-position: center bottom; background-size: 3px 50%; }
+.mobile-bilan-frise .mobile-bilan-gare:last-child .mobile-bilan-rail { background-position: center top; background-size: 3px 50%; }
 .mobile-bilan-point {
-    position: relative; width: 14px; height: 14px; border-radius: 50%;
+    width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box;
     background: var(--texte-attenue); border: 2px solid var(--fond-secondaire);
 }
 .mobile-bilan-pastille {

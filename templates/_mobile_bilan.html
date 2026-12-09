@@ -60,7 +60,7 @@
     {% for g in bilan_gares %}
         <div class="mobile-bilan-gare">
             <span>{{ g.nom_court }}</span>
-            <span class="mobile-bilan-point"></span>
+            <span class="mobile-bilan-rail"><span class="mobile-bilan-point"></span></span>
             {% for s in (g.vc, g.vp) %}
                 <span>{% if s.pct is not none %}<span class="mobile-bilan-pastille mobile-bilan-{{ s.niveau }}"
                     title="{{ s.passages }} passages">{{ s.pct }}&nbsp;%</span>{% else %}–{% endif %}</span>
