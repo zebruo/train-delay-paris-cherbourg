@@ -2844,9 +2844,14 @@ def _stats_passages_gare_sql(connexion, gare, granularite):
     l'arrivée et du départ (_EXPR_RETARD_S) ; « en retard » = plus de
     SEUIL_RETARD_MOYEN (5 min). Circulations annulées exclues, tout
     l'historique, deux sens confondus.
-    Heure = heure (Paris) du passage estimé au dernier relevé
-    (departure_time, sinon arrival_time — collectés seulement depuis le
-    19/08/2026 : les passages plus anciens comptent par jour, pas par heure).
+    Heure = heure (Paris) PRÉVUE du passage : departure_time/arrival_time du
+    flux sont des heures estimées, retard compris (vérifié : 3311 à Caen
+    13:12 avec 20 min = prévu 12:52) — on retire le retard correspondant,
+    sinon un train prévu à 10h55 et en retard tombait dans le créneau 11h
+    et gonflait les créneaux suivant les heures chargées (correctif du
+    2026-12-09, l'utilisateur raisonne en « mon train de 10h55 »).
+    Collectées seulement depuis le 19/08/2026 : les passages plus anciens
+    comptent par jour, pas par heure.
     Jour = jour de start_date (comme _EXPR_JOUR_SEMAINE).
     Remplace le 2026-12-09 l'ancienne mesure (au moins un relevé > 0 min,
     heure du relevé — ~2× plus haut que le Bilan, barres la nuit dues aux
@@ -2860,7 +2865,12 @@ def _stats_passages_gare_sql(connexion, gare, granularite):
         lignes = connexion.execute(f"""
             WITH filtre AS (
                 SELECT trip_id, start_date, poll_time,
-                       COALESCE(departure_time, arrival_time) AS heure_passage,
+                       CASE
+                           WHEN departure_time IS NOT NULL AND departure_delay_s IS NOT NULL
+                               THEN departure_time - departure_delay_s
+                           WHEN arrival_time IS NOT NULL AND arrival_delay_s IS NOT NULL
+                               THEN arrival_time - arrival_delay_s
+                       END AS heure_passage,
                        ROUND({_EXPR_RETARD_S} / 60.0, 1) AS retard_min
                 FROM observations
                 WHERE {where}
