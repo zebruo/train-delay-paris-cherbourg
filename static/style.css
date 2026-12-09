@@ -2084,12 +2084,14 @@ dans quizz.js. */
 .bilan-mois { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; margin: 5px 0; font-size: 14px; }
 .bilan-mois span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 /* Fond de barre + traits verticaux de graduation tous les --pas (posé par
-   _bilan.html depuis l'échelle commune) ; la barre colorée les recouvre. */
+   _bilan.html depuis l'échelle commune) ; la barre colorée les recouvre.
+   Un trait de 1 px à droite d'une tuile de largeur --pas, répétée
+   (background-size) : un repeating-linear-gradient à arrêts calc(--pas - 1px)
+   s'affichait en larges bandes grises sous Firefox (repéré le 2026-12-09). */
 .bilan-mois > div {
     background-color: color-mix(in srgb, var(--texte) 7%, transparent); border-radius: 2px;
-    background-image: repeating-linear-gradient(to right,
-        transparent 0 calc(var(--pas, 100%) - 1px),
-        color-mix(in srgb, var(--texte) 16%, transparent) calc(var(--pas, 100%) - 1px) var(--pas, 100%));
+    background-image: linear-gradient(to left, color-mix(in srgb, var(--texte) 16%, transparent) 1px, transparent 1px);
+    background-size: var(--pas, 100%) 100%;
 }
 /* Taille de police de la ligne inchangée : la 1re colonne (7.5em) doit
    rester alignée sur celle des barres ; seuls les repères sont plus petits. */
