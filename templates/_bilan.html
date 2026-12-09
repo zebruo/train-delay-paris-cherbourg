@@ -13,7 +13,12 @@
         Part des passages en gare avec plus de 5 min de retard · {{ bilan_periode }} · mois clos uniquement ·
         cliquer sur une gare pour le détail
     </p>
-    {% if bilan_precedent_mois %}
+    {% if bilan_precedent_mois and not bilan_comparable %}
+        <p class="bilan-alerte bilan-alerte-neutre">
+            {{ bilan_dernier_mois|capitalize }} est le premier mois calculé avec le contrôle d'arrivée confirmée :
+            pas de comparaison avec {{ bilan_precedent_mois }}, calculé sans ce contrôle.
+        </p>
+    {% elif bilan_precedent_mois %}
         <p class="bilan-alerte {% if not bilan_degradations %}bilan-alerte-calme{% endif %}">
             {% if bilan_degradations %}
                 En {{ bilan_dernier_mois }}, ça se dégrade {{ bilan_degradations|join(" ; ") }}.

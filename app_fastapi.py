@@ -4137,8 +4137,10 @@ def _evolution_bilan(compte_dernier, compte_precedent):
     return {"dernier": p_der, "precedent": p_pre, "tendance": tendance}
 
 
-def _stats_gare_sens(comptes, mois_liste, avec_annee, sens, gare):
-    """Cumul, détail mois par mois et évolution d'une gare dans un sens."""
+def _stats_gare_sens(comptes, mois_liste, avec_annee, comparable, sens, gare):
+    """Cumul, détail mois par mois et évolution d'une gare dans un sens.
+    comparable : les deux derniers mois ont été calculés de la même façon
+    (voir calculer_contexte_bilan) ; sinon, pas d'évolution."""
     vide = (0, 0, 0)
     par_mois = [comptes.get((m, sens, gare), vide) for m in mois_liste]
     total = tuple(sum(c[i] for c in par_mois) for i in range(3))
@@ -4150,7 +4152,7 @@ def _stats_gare_sens(comptes, mois_liste, avec_annee, sens, gare):
             # Barre : 30 % = pleine largeur (aucune gare n'en approche).
             "largeur": 0 if pct is None else min(100, max(1.5, 100 * pct / 30)),
         })
-    evolution = _evolution_bilan(par_mois[-1], par_mois[-2]) if len(par_mois) > 1 else None
+    evolution = _evolution_bilan(par_mois[-1], par_mois[-2]) if comparable else None
     pct = _pct_arrondi(total)
     # Même présentation que « Trajets sans perturbation » (_stats.html) :
     # « 4312 / 4555 (94,7 % strict — 95,0 % en tolérant les perturbations
@@ -4197,21 +4199,28 @@ def calculer_contexte_bilan(connexion):
     détail mois par mois et l'évolution du dernier mois."""
     try:
         lignes = connexion.execute(
-            "SELECT mois, sens, gare, passages, retard_5, retard_1 FROM bilan_gares_mensuel"
+            "SELECT mois, sens, gare, passages, retard_5, retard_1, arrivee_confirmee FROM bilan_gares_mensuel"
         ).fetchall()
     except sqlite3.OperationalError:
         lignes = []
     if not lignes:
         return {"bilan_vide": True}
 
-    comptes = {(mois, sens, gare): (n, r5, r1) for mois, sens, gare, n, r5, r1 in lignes}
-    mois_liste = sorted({l[0] for l in lignes})
+    comptes = {(mois, sens, gare): (n, r5, r1) for mois, sens, gare, n, r5, r1, _ in lignes}
+    filtre_par_mois = {l[0]: l[6] for l in lignes}
+    mois_liste = sorted(filtre_par_mois)
     avec_annee = mois_liste[0][:4] != mois_liste[-1][:4]
+    # Évolution seulement entre deux mois calculés de la même façon : avec
+    # ou sans le filtre « arrivée confirmée », les chiffres bougent de 0,5 à
+    # 3 points (mesuré le 2026-12-08) — décembre 2026 (premier mois avec
+    # filtre) n'est donc pas comparé à novembre (demande de l'utilisateur,
+    # 2026-12-09).
+    comparable = len(mois_liste) > 1 and filtre_par_mois[mois_liste[-1]] == filtre_par_mois[mois_liste[-2]]
     gares = []
     for gare in GARES_LIGNE_ORDRE:
         entree = {"nom": gare, "nom_court": _nom_court_bilan(gare)}
         for cle, sens in SENS_BILAN:
-            entree[cle] = _stats_gare_sens(comptes, mois_liste, avec_annee, sens, gare)
+            entree[cle] = _stats_gare_sens(comptes, mois_liste, avec_annee, comparable, sens, gare)
         gares.append(entree)
 
     # Titre fixe (« Retards de plus de 5 min, gare par gare et par sens ») :
@@ -4227,6 +4236,7 @@ def calculer_contexte_bilan(connexion):
         "bilan_dernier_mois": _libelle_mois(mois_liste[-1], False).lower(),
         "bilan_precedent_mois": _libelle_mois(mois_liste[-2], False).lower() if len(mois_liste) > 1 else None,
         "bilan_degradations": _degradations_bilan(gares),
+        "bilan_comparable": comparable,
         "bilan_gares": gares,
         "bilan_gare_choisie": gares.index(gare_mise_en_avant) if gare_mise_en_avant else 0,
         "bilan_mois_sans_filtre": _plage_mois(mois_sans_filtre) if mois_sans_filtre else None,

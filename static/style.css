@@ -2015,6 +2015,7 @@ dans quizz.js. */
 .bilan-sous-titre { color: var(--texte-attenue); margin: 0; font-size: 14px; }
 .bilan-alerte { margin: 14px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--rouge-fond); }
 .bilan-alerte-calme { background: var(--pastille-fond); }
+.bilan-alerte-neutre { background: var(--bleu-fond); }
 .bilan-sens { font-size: 14px; font-weight: 600; color: var(--texte-attenue); margin: 22px 0 6px; }
 .bilan-sens-bas { margin: 6px 0 0; text-align: right; }
 .bilan-frise { position: relative; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
