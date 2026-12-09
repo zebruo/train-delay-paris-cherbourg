@@ -2016,8 +2016,10 @@ dans quizz.js. */
 .bilan-alerte { margin: 14px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--rouge-fond); }
 .bilan-alerte-calme { background: var(--pastille-fond); }
 .bilan-alerte-neutre { background: var(--bleu-fond); }
-.bilan-sens { font-size: 14px; font-weight: 600; color: var(--texte-attenue); margin: 22px 0 6px; }
-.bilan-sens-bas { margin: 6px 0 0; text-align: right; }
+/* flex + align-items : la flèche-panneau est centrée sur le texte quelle que
+   soit la police (vertical-align seul la laissait trop basse). */
+.bilan-sens { display: flex; align-items: center; gap: 0.35em; font-size: 14px; font-weight: 600; color: var(--texte-attenue); margin: 22px 0 6px; }
+.bilan-sens-bas { margin: 6px 0 0; justify-content: flex-end; }
 .bilan-fleche {
     display: inline-flex; align-items: center; justify-content: center;
     width: 1.3em; height: 1.3em; border-radius: 0.22em; vertical-align: -0.3em;
