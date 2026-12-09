@@ -152,14 +152,11 @@
                 </div>
             {% endfor %}
         </div>
-        <table class="bilan-bareme">
-            <thead><tr><th>Étoiles</th><th>Trains en retard</th></tr></thead>
-            <tbody>
-                {% for n, plage, frequence in bilan_liaisons_legende %}
-                    <tr><td>{{ etoiles(n) }}</td><td>{{ plage }} <span class="bilan-bareme-frequence">({{ frequence }})</span></td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <p class="bilan-legende-etoiles">
+            {% for n, texte in bilan_liaisons_legende %}
+                <span>{{ etoiles(n) }} {{ texte }}</span>
+            {% endfor %}
+        </p>
         {% if bilan_liaisons_rares %}
         <p class="bilan-note">{{ bilan_liaisons_rares }} liaison{{ "s" if bilan_liaisons_rares > 1 }} de moins de
             {{ bilan_liaisons_seuil }} trains ne {{ "sont" if bilan_liaisons_rares > 1 else "est" }} pas affichée{{ "s" if bilan_liaisons_rares > 1 }}.</p>

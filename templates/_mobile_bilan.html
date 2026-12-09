@@ -33,14 +33,11 @@
             {% endfor %}
         </div>
     {% endfor %}
-    <table class="mobile-bilan-bareme">
-        <thead><tr><th>Étoiles</th><th>Trains en retard</th></tr></thead>
-        <tbody>
-            {% for n, plage, frequence in bilan_liaisons_legende %}
-                <tr><td>{{ etoiles(n) }}</td><td>{{ plage }}<br><span class="mobile-bilan-bareme-frequence">{{ frequence }}</span></td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="mobile-bilan-legende">
+        {% for n, texte in bilan_liaisons_legende %}
+            <div>{{ etoiles(n) }} {{ texte }}</div>
+        {% endfor %}
+    </div>
 </div>
 {% endif %}
 
