@@ -73,6 +73,7 @@
                                {%- else %}stable{% endif %}
                                par rapport à {{ bilan_precedent_mois }} ({{ s.evolution.precedent }}&nbsp;%).</p>
                         {% endif %}
+                        <div class="bilan-barres">
                         {% for m in s.mois %}
                             <div class="bilan-mois">
                                 <span>{{ m.libelle }}</span>
@@ -80,6 +81,7 @@
                                 <span>{% if m.pct is not none %}{{ m.pct }}&nbsp;%{% else %}–{% endif %}</span>
                             </div>
                         {% endfor %}
+                        </div>
                     {% else %}
                         <p class="info">Aucun passage dans ce sens.</p>
                     {% endif %}

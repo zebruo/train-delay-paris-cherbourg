@@ -2064,6 +2064,7 @@ dans quizz.js. */
    dans la frise (vert par défaut, celui de .pastille). */
 .pastille.bilan-pastille-orange { background: rgba(249, 115, 22, 0.14); color: #f97316; }
 .pastille.bilan-pastille-rouge { background: var(--rouge-fond); color: var(--rouge-texte); }
+.bilan-barres { background: color-mix(in srgb, var(--texte) 5%, transparent); border-radius: 8px; padding: 6px 12px; }
 .bilan-mois { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; margin: 5px 0; font-size: 14px; }
 .bilan-mois span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .bilan-mois > div { background: color-mix(in srgb, var(--texte) 7%, transparent); border-radius: 2px; }
