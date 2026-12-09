@@ -2070,7 +2070,19 @@ dans quizz.js. */
 .bilan-barres { background: color-mix(in srgb, var(--texte) 5%, transparent); border-radius: 8px; padding: 6px 12px; }
 .bilan-mois { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; margin: 5px 0; font-size: 14px; }
 .bilan-mois span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.bilan-mois > div { background: color-mix(in srgb, var(--texte) 7%, transparent); border-radius: 2px; }
+/* Fond de barre + traits verticaux de graduation tous les --pas (posé par
+   _bilan.html depuis l'échelle commune) ; la barre colorée les recouvre. */
+.bilan-mois > div {
+    background-color: color-mix(in srgb, var(--texte) 7%, transparent); border-radius: 2px;
+    background-image: repeating-linear-gradient(to right,
+        transparent 0 calc(var(--pas, 100%) - 1px),
+        color-mix(in srgb, var(--texte) 16%, transparent) calc(var(--pas, 100%) - 1px) var(--pas, 100%));
+}
+/* Taille de police de la ligne inchangée : la 1re colonne (7.5em) doit
+   rester alignée sur celle des barres ; seuls les repères sont plus petits. */
+.bilan-mois.bilan-graduation { margin: 2px 0 0; color: var(--texte-attenue); }
+.bilan-graduation > div { position: relative; height: 15px; background: none; font-size: 11px; }
+.bilan-graduation > div span { position: absolute; top: 0; transform: translateX(-50%); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bilan-barre { height: 14px; border-radius: 2px; }
 .bilan-note { font-size: 13px; color: var(--texte-attenue); margin: 16px 0 0; }
 .bilan-entetes { display: none; }

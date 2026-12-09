@@ -73,7 +73,9 @@
                                {%- else %}stable{% endif %}
                                par rapport à {{ bilan_precedent_mois }} ({{ s.evolution.precedent }}&nbsp;%).</p>
                         {% endif %}
-                        <div class="bilan-barres">
+                        {#- --pas : écart entre deux traits de graduation, en % de la largeur
+                            des barres (échelle commune, voir _echelle_barres_bilan). #}
+                        <div class="bilan-barres" style="--pas: {{ 100 * bilan_graduations[1] / bilan_echelle }}%">
                         {% for m in s.mois %}
                             <div class="bilan-mois">
                                 <span>{{ m.libelle }}</span>
@@ -81,6 +83,15 @@
                                 <span>{% if m.pct is not none %}{{ m.pct }}&nbsp;%{% else %}–{% endif %}</span>
                             </div>
                         {% endfor %}
+                            <div class="bilan-mois bilan-graduation" aria-hidden="true">
+                                <span></span>
+                                <div>
+                                    {% for v in bilan_graduations %}
+                                        <span style="left: {{ 100 * v / bilan_echelle }}%">{{ v }}{% if loop.last %}&nbsp;%{% endif %}</span>
+                                    {% endfor %}
+                                </div>
+                                <span></span>
+                            </div>
                         </div>
                     {% else %}
                         <p class="info">Aucun passage dans ce sens.</p>

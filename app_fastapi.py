@@ -3960,6 +3960,7 @@ BILAN_DELAI_CLOTURE = pd.Timedelta(hours=2)
 BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE = 5, 10
 # Évolution signalée à partir de 2 points d'écart (dernier mois vs précédent).
 BILAN_ECART_SIGNALE = 2
+BILAN_PAS_GRADUATION = 10  # % entre deux repères de la graduation des barres
 SCHEMA_BILAN_GARES = """
 CREATE TABLE IF NOT EXISTS bilan_gares_mensuel (
     mois TEXT NOT NULL,
@@ -4132,6 +4133,21 @@ def _evolution_bilan(compte_dernier, compte_precedent):
     return {"dernier": p_der, "precedent": p_pre, "tendance": tendance}
 
 
+def _echelle_barres_bilan(gares):
+    """Échelle commune des barres mois par mois : la pire valeur mensuelle
+    de l'onglet (toutes gares, deux sens), arrondie à la dizaine supérieure
+    (26 % → 30 %), affichée par une graduation — se réajuste d'elle-même
+    quand un mois dépasse, jamais de barre qui déborde (demande de
+    l'utilisateur, 2026-12-09 : une échelle fixe à 30 % non indiquée
+    trompait la lecture). Renseigne la largeur (%) de chaque barre."""
+    mois = [m for g in gares for cle, _ in SENS_BILAN for m in g[cle]["mois"]]
+    pire = max((m["pct"] for m in mois if m["pct"] is not None), default=0)
+    echelle = max(BILAN_PAS_GRADUATION, -(-pire // BILAN_PAS_GRADUATION) * BILAN_PAS_GRADUATION)
+    for m in mois:
+        m["largeur"] = 0 if m["pct"] is None else max(1.5, 100 * m["pct"] / echelle)
+    return echelle
+
+
 def _stats_gare_sens(comptes, mois_liste, avec_annee, comparable, sens, gare):
     """Cumul, détail mois par mois et évolution d'une gare dans un sens.
     comparable : les deux derniers mois ont été calculés de la même façon
@@ -4144,8 +4160,6 @@ def _stats_gare_sens(comptes, mois_liste, avec_annee, comparable, sens, gare):
         pct = _pct_arrondi(compte)
         detail_mois.append({
             "libelle": _libelle_mois(mois, avec_annee), "pct": pct, "niveau": _niveau_bilan(pct),
-            # Barre : 30 % = pleine largeur (aucune gare n'en approche).
-            "largeur": 0 if pct is None else min(100, max(1.5, 100 * pct / 30)),
         })
     evolution = _evolution_bilan(par_mois[-1], par_mois[-2]) if comparable else None
     pct = _pct_arrondi(total)
@@ -4212,6 +4226,7 @@ def calculer_contexte_bilan(connexion):
         for cle, sens in SENS_BILAN:
             entree[cle] = _stats_gare_sens(comptes, mois_liste, avec_annee, comparable, sens, gare)
         gares.append(entree)
+    echelle = _echelle_barres_bilan(gares)
 
     # Titre fixe (« Retards de plus de 5 min, gare par gare et par sens ») :
     # un titre-constat désignant « la gare la moins fiable » a été jugé trop
@@ -4231,6 +4246,8 @@ def calculer_contexte_bilan(connexion):
         "bilan_gare_choisie": gares.index(gare_mise_en_avant) if gare_mise_en_avant else 0,
         "bilan_mois_sans_filtre": _plage_mois(mois_sans_filtre) if mois_sans_filtre else None,
         "bilan_seuils": (BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE),
+        "bilan_echelle": echelle,
+        "bilan_graduations": list(range(0, echelle + 1, BILAN_PAS_GRADUATION)),
     }
 
 
