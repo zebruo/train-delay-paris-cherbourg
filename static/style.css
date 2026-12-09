@@ -2100,6 +2100,15 @@ dans quizz.js. */
 .bilan-graduation > div span { position: absolute; top: 0; transform: translateX(-50%); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bilan-barre { height: 14px; border-radius: 2px; }
 .bilan-note { font-size: 13px; color: var(--texte-attenue); margin: 16px 0 0; }
+/* Section « Par liaison » : deux colonnes de barres (une seule sur écran
+   étroit), libellé « Origine → Terminus » plus large que les mois. */
+.bilan-liaisons { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--bordure); }
+.bilan-liaisons h3 { margin: 0 0 4px; font-size: 20px; }
+.bilan-liaisons h3 span { font-weight: 400; font-size: 14px; color: var(--texte-attenue); }
+.bilan-liaisons-sous-titre { color: var(--texte-attenue); margin: 0 0 12px; font-size: 14px; }
+.bilan-liaisons-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
+.bilan-mois.bilan-liaison { grid-template-columns: 11.5em minmax(0, 1fr) 3.2em; margin: 3px 0; }
+.bilan-liaison > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bilan-entetes { display: none; }
 @media (max-width: 760px) {
     .bilan-sens { display: none; }
@@ -2119,4 +2128,5 @@ dans quizz.js. */
     .bilan-gare .bilan-vc { grid-area: vc; }
     .bilan-gare .bilan-vp { grid-area: vp; }
     .bilan-detail { grid-template-columns: minmax(0, 1fr); }
+    .bilan-liaisons-colonnes { grid-template-columns: minmax(0, 1fr); }
 }

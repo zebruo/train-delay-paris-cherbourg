@@ -107,6 +107,48 @@
         </div>
     {% endfor %}
 
+    {#- Section « Par liaison » (2026-12-09) : mêmes passages que la frise,
+        regroupés par liaison (origine → terminus), cumul des mois clos ;
+        placée après le détail de la gare choisie, qui dépend de la frise. #}
+    {% if bilan_liaisons_colonnes %}
+    <section class="bilan-liaisons">
+        <h3>Par liaison <span>· quels trains ?</span></h3>
+        <p class="bilan-liaisons-sous-titre">
+            Part des passages avec plus de 5 min de retard dans les gares de la ligne, par liaison
+            (gare d'origine → terminus) · {{ bilan_periode }} · des plus touchées aux moins touchées
+        </p>
+        <div class="bilan-liaisons-colonnes">
+            {% for colonne in bilan_liaisons_colonnes %}
+                <div class="bilan-barres" style="--pas: {{ 100 * bilan_liaisons_graduations[1] / bilan_liaisons_echelle }}%">
+                    {% for l in colonne %}
+                        <div class="bilan-mois bilan-liaison" title="{{ l.nom }} : {{ l.circulations }} circulations">
+                            <span>{{ l.nom }}</span>
+                            <div><div class="bilan-barre bilan-{{ l.niveau }}" style="width:{{ l.largeur }}%"></div></div>
+                            <span>{{ l.pct }}&nbsp;%</span>
+                        </div>
+                    {% endfor %}
+                    <div class="bilan-mois bilan-liaison bilan-graduation" aria-hidden="true">
+                        <span></span>
+                        <div>
+                            {% for v in bilan_liaisons_graduations %}
+                                <span style="left: {{ 100 * v / bilan_liaisons_echelle }}%">{{ v }}{% if loop.last %}&nbsp;%{% endif %}</span>
+                            {% endfor %}
+                        </div>
+                        <span></span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <p class="bilan-note">
+            {% if bilan_liaisons_rares %}{{ bilan_liaisons_rares }} liaison{{ "s" if bilan_liaisons_rares > 1 }}
+            trop rare{{ "s" if bilan_liaisons_rares > 1 }} (moins de {{ bilan_liaisons_seuil }} circulations)
+            ne {{ "sont" if bilan_liaisons_rares > 1 else "est" }} pas affichée{{ "s" if bilan_liaisons_rares > 1 }}. {% endif %}Seules
+            les gares de la ligne sont comptées : pour une liaison venue d'ailleurs (Rennes → Caen), ce sont
+            les dernières gares du trajet, là où le retard s'est accumulé.
+        </p>
+    </section>
+    {% endif %}
+
     <p class="bilan-note">
         Passage = un train à une gare un jour donné ; on garde son dernier retard connu, le pire entre l'arrivée
         et le départ. Le sens est celui du train sur l'axe ; les trains qui ne touchent qu'une gare de la ligne

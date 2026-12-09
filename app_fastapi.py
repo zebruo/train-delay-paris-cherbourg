@@ -4042,6 +4042,31 @@ CREATE TABLE IF NOT EXISTS bilan_gares_mensuel (
     PRIMARY KEY (mois, sens, gare)
 )
 """
+# Section « Par liaison » (2026-12-09) : mêmes passages que la frise,
+# regroupés par liaison (colonne `sens` d'observations, « PARIS → CHERB »,
+# origine → terminus), figés au même moment, dans une table à part.
+SCHEMA_BILAN_LIAISONS = """
+CREATE TABLE IF NOT EXISTS bilan_liaisons_mensuel (
+    mois TEXT NOT NULL,
+    liaison TEXT NOT NULL,
+    circulations INTEGER NOT NULL,
+    passages INTEGER NOT NULL,
+    retard_5 INTEGER NOT NULL,
+    arrivee_confirmee INTEGER NOT NULL,
+    calcule_le TEXT NOT NULL,
+    PRIMARY KEY (mois, liaison)
+)
+"""
+# Codes de gare de la colonne `sens` (formatting.STATION_CODES) -> nom court
+# affiché ; un code inconnu (nouvelle gare dans le flux) reste affiché tel quel.
+NOMS_COURTS_LIAISON = {
+    "CHERB": "Cherbourg", "VALOG": "Valognes", "CAREN": "Carentan", "LISON": "Lison",
+    "BAYEU": "Bayeux", "CAEN": "Caen", "LISIE": "Lisieux", "BERNA": "Bernay",
+    "EVREU": "Évreux", "PARIS": "Paris", "MANTE": "Mantes", "COUTA": "Coutances",
+    "DOLDE": "Dol", "ELBEU": "Elbeuf", "GRANV": "Granville", "OISSE": "Oissel",
+    "RENNE": "Rennes", "ROUEN": "Rouen", "ST-LÔ": "Saint-Lô", "SERQU": "Serquigny",
+    "TROUV": "Trouville", "VERNO": "Vernon",
+}
 SENS_VERS_CHERBOURG = "vers Cherbourg"
 SENS_VERS_PARIS = "vers Paris"
 # (clé du template, libellé) : vc au-dessus de la frise, vp en dessous.
@@ -4063,12 +4088,17 @@ def _sens_sur_axe(passages_circulation):
 
 
 def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
-    """{(sens, gare): [passages, > 5 min, >= 1 min]} pour un mois clos.
+    """({(sens, gare): [passages, > 5 min, >= 1 min]},
+    {liaison: [circulations, passages, > 5 min]}) pour un mois clos.
     Passage = (trip_id, start_date, gare) d'une des 11 gares de la ligne,
     dernier relevé de la période avec un retard connu, retard = pire de
     l'arrivée et du départ (_EXPR_RETARD_S) — mêmes règles que Rapports.
     Circulations annulées exclues ; avec_filtre : seulement les circulations
-    à l'arrivée confirmée (_materialiser_circulations_arrivees_periode)."""
+    à l'arrivée confirmée (_materialiser_circulations_arrivees_periode).
+    Liaison = colonne `sens` du dernier relevé de la circulation (vide sur
+    quelques relevés anciens : circulation alors ignorée côté liaisons) ;
+    contrairement à la frise, les circulations qui ne touchent qu'une gare
+    de la ligne (Caen → Coutances) comptent : c'est une liaison à part entière."""
     debut_iso = debut_local.tz_convert("UTC").isoformat()
     fin_iso = fin_local.tz_convert("UTC").isoformat()
     _materialiser_circulations_annulees(connexion)
@@ -4088,7 +4118,7 @@ def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
         lignes = connexion.execute(f"""
             WITH filtre AS (
                 SELECT trip_id, start_date, gare, poll_time,
-                       arrets_restants,
+                       arrets_restants, sens AS liaison,
                        ROUND({_EXPR_RETARD_S} / 60.0, 1) AS retard_min
                 FROM observations WHERE {where}
             ),
@@ -4098,7 +4128,7 @@ def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
                 ) AS rn
                 FROM filtre
             )
-            SELECT trip_id, start_date, gare, arrets_restants, retard_min FROM avec_rang WHERE rn = 1
+            SELECT trip_id, start_date, gare, arrets_restants, retard_min, liaison FROM avec_rang WHERE rn = 1
         """, params).fetchall()
     finally:
         connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
@@ -4106,10 +4136,20 @@ def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
         connexion.execute(SQL_DROP_DERNIERS_COMPLET_PERIODE)
 
     par_circulation = {}
-    for trip_id, start_date, gare, arrets_restants, retard_min in lignes:
+    liaison_par_circulation = {}
+    for trip_id, start_date, gare, arrets_restants, retard_min, liaison in lignes:
         par_circulation.setdefault((trip_id, start_date), []).append((gare, arrets_restants, retard_min))
+        if liaison:
+            liaison_par_circulation[(trip_id, start_date)] = liaison
     resultat = {}
-    for passages in par_circulation.values():
+    liaisons = {}
+    for cle, passages in par_circulation.items():
+        liaison = liaison_par_circulation.get(cle)
+        if liaison:
+            compte = liaisons.setdefault(liaison, [0, 0, 0])
+            compte[0] += 1
+            compte[1] += len(passages)
+            compte[2] += sum(retard_min > SEUIL_RETARD_MOYEN for _, _, retard_min in passages)
         sens = _sens_sur_axe(passages)
         if sens is None:
             continue
@@ -4118,15 +4158,20 @@ def calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre):
             compte[0] += 1
             compte[1] += retard_min > SEUIL_RETARD_MOYEN
             compte[2] += retard_min >= 1
-    return resultat
+    return resultat, liaisons
 
 
 def mettre_a_jour_bilan_gares(connexion, maintenant_utc=None):
-    """Calcule et fige chaque mois clos absent de bilan_gares_mensuel,
-    depuis BILAN_PREMIER_MOIS. Renvoie la liste des mois ajoutés (« AAAA-MM »)."""
+    """Calcule et fige chaque mois clos absent de bilan_gares_mensuel ou de
+    bilan_liaisons_mensuel, depuis BILAN_PREMIER_MOIS ; n'écrit que dans la
+    table où le mois manque (les liaisons d'août-novembre 2026, ajoutées
+    après coup, sont calculées sans filtre comme leurs gares, sans toucher
+    aux lignes de gares déjà figées). Renvoie la liste des mois ajoutés."""
     maintenant_utc = maintenant_utc if maintenant_utc is not None else pd.Timestamp.now(tz="UTC")
     connexion.execute(SCHEMA_BILAN_GARES)
+    connexion.execute(SCHEMA_BILAN_LIAISONS)
     deja = {r[0] for r in connexion.execute("SELECT DISTINCT mois FROM bilan_gares_mensuel")}
+    deja_liaisons = {r[0] for r in connexion.execute("SELECT DISTINCT mois FROM bilan_liaisons_mensuel")}
     ajoutes = []
     debut_local = BILAN_PREMIER_MOIS
     while True:
@@ -4134,18 +4179,27 @@ def mettre_a_jour_bilan_gares(connexion, maintenant_utc=None):
         if fin_local + BILAN_DELAI_CLOTURE > maintenant_utc.tz_convert(PARIS_TZ):
             break
         mois = debut_local.strftime("%Y-%m")
-        if mois not in deja:
+        if mois not in deja or mois not in deja_liaisons:
             avec_filtre = mois >= BILAN_PREMIER_MOIS_FILTRE
-            comptes = calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre)
+            comptes, liaisons = calculer_bilan_gares_mois(connexion, debut_local, fin_local, avec_filtre)
             calcule_le = maintenant_utc.isoformat()
             with connexion:
-                connexion.executemany(
-                    "INSERT OR REPLACE INTO bilan_gares_mensuel "
-                    "(mois, sens, gare, passages, retard_5, retard_1, arrivee_confirmee, calcule_le) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    [(mois, sens, gare, n, r5, r1, int(avec_filtre), calcule_le)
-                     for (sens, gare), (n, r5, r1) in comptes.items()],
-                )
+                if mois not in deja:
+                    connexion.executemany(
+                        "INSERT OR REPLACE INTO bilan_gares_mensuel "
+                        "(mois, sens, gare, passages, retard_5, retard_1, arrivee_confirmee, calcule_le) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        [(mois, sens, gare, n, r5, r1, int(avec_filtre), calcule_le)
+                         for (sens, gare), (n, r5, r1) in comptes.items()],
+                    )
+                if mois not in deja_liaisons:
+                    connexion.executemany(
+                        "INSERT OR REPLACE INTO bilan_liaisons_mensuel "
+                        "(mois, liaison, circulations, passages, retard_5, arrivee_confirmee, calcule_le) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [(mois, liaison, c, n, r5, int(avec_filtre), calcule_le)
+                         for liaison, (c, n, r5) in liaisons.items()],
+                    )
             ajoutes.append(mois)
         debut_local = fin_local
     return ajoutes
@@ -4265,6 +4319,53 @@ def _nom_court_bilan(gare):
     return format_gare(gare).replace("-la-Jolie", "").replace(" Normandie", "")
 
 
+def _nom_liaison(code):
+    """« PARIS → CHERB » -> « Paris → Cherbourg » (NOMS_COURTS_LIAISON)."""
+    return " → ".join(NOMS_COURTS_LIAISON.get(c.strip(), c.strip()) for c in code.split("→"))
+
+
+def _contexte_liaisons_bilan(connexion):
+    """Section « Par liaison » du Bilan : cumul de tous les mois figés dans
+    bilan_liaisons_mensuel, part des passages > 5 min par liaison, de la
+    plus touchée à la moins touchée, en deux colonnes. Liaisons de moins de
+    SEUIL_FIABLE circulations écartées (seulement comptées dans la note).
+    Échelle propre à la section (pire liaison arrondie à la dizaine
+    supérieure, même règle que _echelle_barres_bilan). {} si la table est
+    absente ou vide (section masquée)."""
+    try:
+        lignes = connexion.execute(
+            "SELECT liaison, SUM(circulations), SUM(passages), SUM(retard_5) "
+            "FROM bilan_liaisons_mensuel GROUP BY liaison"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    fiables = sorted(
+        (l for l in lignes if l[1] >= SEUIL_FIABLE and l[2]),
+        key=lambda l: (-l[3] / l[2], l[0]),
+    )
+    if not fiables:
+        return {}
+    liaisons = []
+    for code, circulations, passages, retard_5 in fiables:
+        pct = round(100 * retard_5 / passages)
+        liaisons.append({
+            "nom": _nom_liaison(code), "circulations": circulations, "pct": pct,
+            "niveau": _niveau_bilan(pct),
+        })
+    pire = max(l["pct"] for l in liaisons)
+    echelle = max(BILAN_PAS_GRADUATION, -(-pire // BILAN_PAS_GRADUATION) * BILAN_PAS_GRADUATION)
+    for l in liaisons:
+        l["largeur"] = max(1.5, 100 * l["pct"] / echelle)
+    moitie = -(-len(liaisons) // 2)
+    return {
+        "bilan_liaisons_colonnes": [liaisons[:moitie], liaisons[moitie:]],
+        "bilan_liaisons_rares": len(lignes) - len(fiables),
+        "bilan_liaisons_seuil": SEUIL_FIABLE,
+        "bilan_liaisons_echelle": echelle,
+        "bilan_liaisons_graduations": list(range(0, echelle + 1, BILAN_PAS_GRADUATION)),
+    }
+
+
 def calculer_contexte_bilan(connexion):
     """Contexte de l'onglet Bilan (templates/_bilan.html) : cumul de tous
     les mois figés dans bilan_gares_mensuel, par gare et par sens, plus le
@@ -4303,7 +4404,7 @@ def calculer_contexte_bilan(connexion):
     # de la gare la plus touchée vers Paris.
     gare_mise_en_avant = _gare_la_moins_fiable(gares, "vp")
     mois_sans_filtre = [m for m in mois_liste if m < BILAN_PREMIER_MOIS_FILTRE]
-    return {
+    return _contexte_liaisons_bilan(connexion) | {
         "bilan_vide": False,
         "bilan_periode": _plage_mois(mois_liste),
         "bilan_dernier_mois": _libelle_mois(mois_liste[-1], False).lower(),
