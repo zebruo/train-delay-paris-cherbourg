@@ -12,6 +12,15 @@ function basculerThemeMobile() {
 
 // Bascule d'onglet mobile — même principe que activerOnglet (base.html,
 // desktop), en plus simple (pas de filtres partagés à masquer/afficher).
+// Écran Bilan (_mobile_bilan.html) : bascule Vers Cherbourg / Vers Paris de
+// la liste des liaisons, côté client (les deux listes sont déjà dans la page).
+function basculerSensBilanMobile(bouton, index) {
+    bouton.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("actif", b === bouton));
+    document.querySelectorAll(".mobile-bilan-liste").forEach((liste) => {
+        liste.hidden = liste.dataset.sens !== String(index);
+    });
+}
+
 function activerOngletMobile(bouton, nom) {
     document.getElementById("mobile-ecran-actif").value = nom;
     document.querySelectorAll(".mobile-onglet").forEach((b) => b.classList.remove("actif"));

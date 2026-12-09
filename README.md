@@ -66,6 +66,7 @@ Propre à la section mobile (`/mobile`) :
 
 - **Mon train** — résout gare de départ + gare d'arrivée + jour de la semaine + heure théorique en train (jusqu'à 3 candidats proposés en cas d'ambiguïté), affiche sa carte de stats (% à l'heure, retard moyen/max, historique des 90 derniers jours) à la gare choisie — bascule possible entre départ et arrivée sans relancer une recherche.
 - **Tendances** — part des passages avec plus de 5 min de retard à une gare donnée, par heure de passage prévue ou par jour de la semaine, sur tout l'historique, avec meilleur créneau / créneau le plus perturbé. Même mesure, mêmes couleurs et même légende que l'onglet Bilan.
+- **Bilan** — version mobile de l'onglet Bilan (mêmes mois figés, `calculer_contexte_bilan`) : étoiles par liaison avec bascule Vers Cherbourg / Vers Paris (toucher une liaison affiche le nombre de trains), puis la frise des gares en tableau (une pastille par sens), sans le détail mois par mois.
 - **Alertes** — travaux/perturbations actives et annulations récentes.
 - **Favoris** — trajets (gare/heure/train) enregistrés en local (`localStorage`, pas de compte utilisateur), stats rafraîchies à chaque ouverture de l'onglet.
 

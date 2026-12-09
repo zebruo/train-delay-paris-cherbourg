@@ -3027,6 +3027,13 @@ def construire_contexte_mobile(request: Request, ecran: str, gare: str):
             connexion.close()
     elif ecran == "alertes":
         contexte.update(calculer_contexte_alertes_mobile())
+    elif ecran == "bilan":
+        # Mêmes mois figés que l'onglet Bilan desktop : simple lecture.
+        connexion = sqlite3.connect(OBSERVATIONS_DB)
+        try:
+            contexte.update(calculer_contexte_bilan(connexion))
+        finally:
+            connexion.close()
     # "favoris" : rendu entièrement côté client (localStorage), voir mobile.js — Phase 3
     # par défaut ("accueil") : rien à calculer avant que l'utilisateur choisisse gare+heure — Phase 2
     return contexte
@@ -4385,7 +4392,6 @@ def _contexte_liaisons_bilan(connexion):
         colonnes[sens].append({
             "nom": _nom_liaison(code), "trains": trains, "en_retard": en_retard,
             "pct_exact": 100 * en_retard / trains, "etoiles": etoiles,
-            "classe": "vert" if etoiles >= 4 else ("orange" if etoiles == 3 else "rouge"),
             "principale": {origine, destination} == {"PARIS", "CHERB"},
         })
     if not any(colonnes.values()):

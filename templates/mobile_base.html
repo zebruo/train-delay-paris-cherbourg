@@ -64,6 +64,9 @@
         <button class="mobile-onglet {% if ecran == 'tendances' %}actif{% endif %}"
                 hx-get="/mobile/contenu" hx-target="#mobile-contenu"
                 hx-vals='{"ecran": "tendances"}' onclick="activerOngletMobile(this, 'tendances')">Tendances</button>
+        <button class="mobile-onglet {% if ecran == 'bilan' %}actif{% endif %}"
+                hx-get="/mobile/contenu" hx-target="#mobile-contenu"
+                hx-vals='{"ecran": "bilan"}' onclick="activerOngletMobile(this, 'bilan')">Bilan</button>
         <button class="mobile-onglet {% if ecran == 'alertes' %}actif{% endif %}"
                 hx-get="/mobile/contenu" hx-target="#mobile-contenu"
                 hx-vals='{"ecran": "alertes"}' onclick="activerOngletMobile(this, 'alertes')">Perturbations</button>
