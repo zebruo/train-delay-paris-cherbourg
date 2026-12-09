@@ -4,6 +4,11 @@
    dans mobile.js), puis la frise en tableau (une ligne par gare, une pastille
    par sens). Pas de détail mois par mois : réservé au desktop. Toucher une
    liaison déplie son détail chiffré (pas de survol sur téléphone). #}
+{#- Flèche de sens façon panneau de quai (comme le desktop), tournée vers le
+    bas (vers Cherbourg) ou le haut (vers Paris) sur la frise verticale. #}
+{%- macro fleche(sens) -%}
+<span class="mobile-bilan-fleche mobile-bilan-fleche-{{ sens }}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M1 9h12V3l10 9-10 9v-6H1z"/></svg></span>
+{%- endmacro %}
 {%- macro etoiles(n) -%}
 <span class="mobile-etoiles mobile-etoiles-{{ n }}" role="img" aria-label="{{ n }} étoile{{ 's' if n > 1 }} sur 5"><span>{{ "★" * n }}</span><span>{{ "★" * (5 - n) }}</span></span>
 {%- endmacro %}
@@ -48,8 +53,8 @@
         Cherbourg | pastille vers Paris (comme la frise desktop en petit écran). #}
     <div class="mobile-bilan-gare mobile-bilan-entetes" aria-hidden="true">
         <span></span><span></span>
-        <span>Vers Cherbourg</span>
-        <span>Vers Paris</span>
+        <span>Vers Cherbourg {{ fleche("bas") }}</span>
+        <span></span>
     </div>
     <div class="mobile-bilan-frise">
     {% for g in bilan_gares %}
@@ -62,6 +67,12 @@
             {% endfor %}
         </div>
     {% endfor %}
+    </div>
+    {#- Chaque sens nommé du côté où partent ses trains, comme sur la frise
+        desktop : Vers Cherbourg en haut (Paris), Vers Paris en bas (Cherbourg). #}
+    <div class="mobile-bilan-gare mobile-bilan-entetes" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <span>{{ fleche("haut") }} Vers Paris</span>
     </div>
 </div>
 {% endif %}

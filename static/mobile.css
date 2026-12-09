@@ -859,6 +859,14 @@ celles, plus petites, prévues pour un usage en ligne dans une liste. */
 .mobile-bilan-gare > span:nth-child(n+3) { text-align: center; }
 .mobile-bilan-entetes { font-size: 11px; font-weight: 600; color: var(--texte-attenue); }
 .mobile-bilan-entetes > span { white-space: nowrap; justify-self: center; }
+.mobile-bilan-entetes .mobile-bilan-fleche {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.3em; height: 1.3em; border-radius: 3px; background: var(--texte-attenue);
+    vertical-align: -0.3em;
+}
+.mobile-bilan-fleche svg { width: 1em; height: 1em; fill: var(--fond-secondaire); }
+.mobile-bilan-fleche-bas svg { transform: rotate(90deg); }
+.mobile-bilan-fleche-haut svg { transform: rotate(-90deg); }
 .mobile-bilan-frise { position: relative; }
 .mobile-bilan-frise::before {
     content: ""; position: absolute; top: 16px; bottom: 16px; right: calc(169px - 1.5px);
