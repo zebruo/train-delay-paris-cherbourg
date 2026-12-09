@@ -16,11 +16,15 @@
 {% if bilan_vide %}
     <p class="info">Le bilan n'est pas encore disponible : il est calculé après la clôture de chaque mois.</p>
 {% else %}
-    <h2 class="bilan-titre">Retards de plus de 5 min, gare par gare et par sens</h2>
-    <p class="bilan-sous-titre">
-        Part des passages en gare avec plus de 5 min de retard · {{ bilan_periode }} · mois clos uniquement ·
-        cliquer sur une gare pour le détail
-    </p>
+    {#- Trois sections au même format (demande de l'utilisateur 2026-12-09) :
+        titre .bilan-section-titre + une ligne grise .bilan-section-sous-titre. #}
+    <div class="bilan-entete-section">
+        <h3 class="bilan-section-titre">Gare par gare</h3>
+        <p class="bilan-section-sous-titre">
+            Part des passages avec plus de 5 min de retard, par sens · {{ bilan_periode }} ·
+            cliquer sur une gare pour le détail
+        </p>
+    </div>
     {% if bilan_precedent_mois and not bilan_comparable %}
         <p class="bilan-alerte bilan-alerte-neutre">
             {{ bilan_dernier_mois|capitalize }} est le premier mois calculé avec le contrôle d'arrivée confirmée :
@@ -66,7 +70,10 @@
 
     {% for g in bilan_gares %}
         <div class="bilan-detail" data-i="{{ loop.index0 }}" {% if loop.index0 != bilan_gare_choisie %}hidden{% endif %}>
-            <h3>{{ g.nom }} <span>· mois par mois</span></h3>
+            <div class="bilan-entete-section">
+                <h3 class="bilan-section-titre">{{ g.nom }}, mois par mois</h3>
+                <p class="bilan-section-sous-titre">Part des passages avec plus de 5 min de retard, par sens</p>
+            </div>
             {% for cle, sens in (("vc", "Vers Cherbourg"), ("vp", "Vers Paris")) %}
                 {% set s = g[cle] %}
                 <div class="bilan-bloc">
@@ -121,10 +128,10 @@
     <span class="bilan-etoiles bilan-etoiles-{{ n }}" role="img" aria-label="{{ n }} étoile{{ 's' if n > 1 }} sur 5"><span>{{ "★" * n }}</span><span>{{ "★" * (5 - n) }}</span></span>
     {%- endmacro %}
     <section class="bilan-liaisons">
-        <h3>Par liaison <span>· mon train arrive-t-il à l'heure ?</span></h3>
-        <p class="bilan-liaisons-sous-titre">
-            Plus il y a d'étoiles, moins le train arrive en retard · {{ bilan_periode }}
-        </p>
+        <div class="bilan-entete-section">
+            <h3 class="bilan-section-titre">Par liaison</h3>
+            <p class="bilan-section-sous-titre">Mon train arrive-t-il à l'heure ? · {{ bilan_periode }}</p>
+        </div>
         <div class="bilan-liaisons-colonnes">
             {% for sens_fleche, titre, liste in bilan_liaisons_colonnes %}
                 <div>
@@ -160,15 +167,6 @@
     </section>
     {% endif %}
 
-    <p class="bilan-note">
-        Passage = un train à une gare un jour donné ; on garde son dernier retard connu, le pire entre l'arrivée
-        et le départ. Le sens est celui du train sur l'axe ; les trains qui ne touchent qu'une gare de la ligne
-        (ex : Caen → Coutances) sont écartés, comme les circulations annulées. Une gare proche de l'origine paraît
-        plus fiable qu'une gare proche du terminus : le retard s'accumule le long du trajet. Chaque mois est figé
-        à sa clôture et ne compte que les circulations à l'arrivée confirmée, comme les rapports
-        {%- if bilan_mois_sans_filtre %} — sauf {{ bilan_mois_sans_filtre }}, calculés après coup sans ce filtre
-        (le référentiel horaire de l'époque n'est plus disponible){% endif %}.
-    </p>
 {% endif %}
 </section>
 </div>

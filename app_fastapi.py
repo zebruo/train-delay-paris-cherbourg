@@ -4451,7 +4451,6 @@ def calculer_contexte_bilan(connexion):
     # place de la gare sur la ligne. Le détail ouvert par défaut reste celui
     # de la gare la plus touchée vers Paris.
     gare_mise_en_avant = _gare_la_moins_fiable(gares, "vp")
-    mois_sans_filtre = [m for m in mois_liste if m < BILAN_PREMIER_MOIS_FILTRE]
     return _contexte_liaisons_bilan(connexion) | {
         "bilan_vide": False,
         "bilan_periode": _plage_mois(mois_liste),
@@ -4461,7 +4460,6 @@ def calculer_contexte_bilan(connexion):
         "bilan_comparable": comparable,
         "bilan_gares": gares,
         "bilan_gare_choisie": gares.index(gare_mise_en_avant) if gare_mise_en_avant else 0,
-        "bilan_mois_sans_filtre": _plage_mois(mois_sans_filtre) if mois_sans_filtre else None,
         "bilan_seuils": (BILAN_SEUIL_VERT, BILAN_SEUIL_ORANGE),
         "bilan_echelle": echelle,
         "bilan_graduations": list(range(0, echelle + 1, BILAN_PAS_GRADUATION)),

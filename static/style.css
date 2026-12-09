@@ -2012,8 +2012,13 @@ dans quizz.js. */
     max-width: 1180px;
     margin: 0 auto;
 }
-.bilan-titre { font-size: clamp(22px, 3.2vw, 32px); line-height: 1.15; margin: 0 0 6px; text-wrap: balance; text-align: center; }
-.bilan-sous-titre { color: var(--texte-attenue); margin: 0; font-size: 14px; text-align: center; text-wrap: balance; }
+/* En-tête commun aux trois sections (Gare par gare, détail d'une gare,
+   Par liaison) : même titre, même ligne grise dessous. */
+.bilan-entete-section { grid-column: 1 / -1; margin-bottom: 12px; }
+.bilan-section-titre { margin: 0 0 4px; font-size: 20px; line-height: 1.2; }
+.bilan-section-sous-titre { color: var(--texte-attenue); margin: 0; font-size: 14px; }
+/* Dans la grille du détail, l'écart de ligne (16px) s'ajoute déjà. */
+.bilan-detail .bilan-entete-section { margin-bottom: -4px; }
 .bilan-alerte { margin: 14px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--rouge-fond); }
 .bilan-alerte-calme { background: var(--pastille-fond); }
 .bilan-alerte-neutre { background: var(--bleu-fond); }
@@ -2072,8 +2077,7 @@ dans quizz.js. */
     margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--bordure);
 }
 .bilan-detail[hidden] { display: none; }
-.bilan-detail h3 { grid-column: 1 / -1; margin: 0; font-size: 20px; }
-.bilan-detail h3 span { font-weight: 400; font-size: 14px; color: var(--texte-attenue); }
+
 .bilan-bloc h4 { margin: 0 0 4px; font-size: 14px; color: var(--texte-attenue); }
 .bilan-bloc p { margin: 0 0 8px; }
 .bilan-hausse { color: var(--rouge-texte); font-weight: 600; }
@@ -2104,9 +2108,7 @@ dans quizz.js. */
 /* Section « Par liaison » : deux colonnes de barres (une seule sur écran
    étroit), libellé « Origine → Terminus » plus large que les mois. */
 .bilan-liaisons { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--bordure); }
-.bilan-liaisons h3 { margin: 0 0 4px; font-size: 20px; }
-.bilan-liaisons h3 span { font-weight: 400; font-size: 14px; color: var(--texte-attenue); }
-.bilan-liaisons-sous-titre { color: var(--texte-attenue); margin: 0 0 12px; font-size: 14px; }
+
 .bilan-liaisons-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
 .bilan-liaisons-sens { margin: 0 0 6px; }
 .bilan-liaison { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; font-size: 15px; }
