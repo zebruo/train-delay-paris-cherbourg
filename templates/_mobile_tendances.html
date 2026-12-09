@@ -54,7 +54,7 @@
                 <div class="mobile-repere" style="top: 100%;"></div>
                 <div class="mobile-barres-avec-axe">
                     {% for b in barres_pct.barres %}
-                        <div class="mobile-barre-conteneur" title="{{ b.label }} : {% if b.valeur is not none %}{{ b.valeur }}{{ barres_pct.unite }}{% else %}aucun passage{% endif %}{% if not b.fiable %} — donnée peu fiable{% endif %}">
+                        <div class="mobile-barre-conteneur" title="{{ b.label }} : {% if b.valeur is not none %}{{ b.valeur|string|replace(".", ",") }}{{ barres_pct.unite }}{% else %}aucun passage{% endif %}{% if not b.fiable %} — donnée peu fiable{% endif %}">
                             <div class="mobile-barre {% if not b.fiable %}mobile-barre-peu-fiable{% else %}mobile-barre-{{ b.classe_couleur }}{% endif %}"
                                  style="height: {{ b.hauteur_pct }}%;"></div>
                         </div>
