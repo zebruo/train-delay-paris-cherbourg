@@ -2837,34 +2837,88 @@ def _meilleur_et_pire_creneau(stats, labels, granularite):
     return {"label": meilleure_fenetre[0], "pct": meilleure_fenetre[1]}, pire
 
 
-def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
-    """Écran 'Tendances' mobile — mêmes données que l'onglet desktop 'Par
-    jour/heure' (_materialiser_jour_heure/_stats_par_categorie_sql), mais
-    gare seule (train="Tous", sens="Tous", limiter_ligne toujours True — pas
-    de case à cocher sur mobile) et SANS passer par json_pour_script
-    (réservé à Plotly) : les barres sont consommées directement par Jinja/
-    CSS (pas de graphique Plotly côté mobile, plus léger)."""
-    granularite = request.query_params.get("granularite") or "heure"
-    connexion.execute(SQL_DROP_JOUR_HEURE_FILTRE)
+def _stats_passages_gare_sql(connexion, gare, granularite):
+    """Stats de l'écran Tendances mobile, mesurées comme l'onglet Bilan
+    (calculer_bilan_gares_mois) : un passage = (trip_id, start_date) à cette
+    gare, son dernier relevé avec un retard connu, retard = pire de
+    l'arrivée et du départ (_EXPR_RETARD_S) ; « en retard » = plus de
+    SEUIL_RETARD_MOYEN (5 min). Circulations annulées exclues, tout
+    l'historique, deux sens confondus.
+    Heure = heure (Paris) du passage estimé au dernier relevé
+    (departure_time, sinon arrival_time — collectés seulement depuis le
+    19/08/2026 : les passages plus anciens comptent par jour, pas par heure).
+    Jour = jour de start_date (comme _EXPR_JOUR_SEMAINE).
+    Remplace le 2026-12-09 l'ancienne mesure (au moins un relevé > 0 min,
+    heure du relevé — ~2× plus haut que le Bilan, barres la nuit dues aux
+    relevés tardifs), à la demande de l'utilisateur pour harmoniser mobile
+    et Bilan. Renvoie (stats, labels) au format attendu par
+    _construire_barre/_meilleur_et_pire_creneau (colonnes pct, n,
+    n_circulations — ici le nombre de passages)."""
+    _materialiser_circulations_annulees(connexion)
     try:
-        _materialiser_jour_heure(connexion, gare, "Tous", "Tous", True)
-        if granularite == "jour":
-            stats = _stats_par_categorie_sql(connexion, "jour_semaine", JOURS_ORDRE)
-            labels = [j[:3] for j in JOURS_ORDRE]
-        else:
-            stats = _stats_par_categorie_sql(connexion, "heure_locale", list(range(24)))
-            labels = [f"{h}h" for h in range(24)]
+        where, params = _construire_where_sql(gare, "Tous", "Tous", True)
+        lignes = connexion.execute(f"""
+            WITH filtre AS (
+                SELECT trip_id, start_date, poll_time,
+                       COALESCE(departure_time, arrival_time) AS heure_passage,
+                       ROUND({_EXPR_RETARD_S} / 60.0, 1) AS retard_min
+                FROM observations
+                WHERE {where}
+                  AND (trip_id || '|' || start_date) NOT IN (SELECT cle FROM circulations_annulees)
+            ),
+            avec_rang AS (
+                SELECT *, ROW_NUMBER() OVER (
+                    PARTITION BY trip_id, start_date ORDER BY poll_time DESC
+                ) AS rn
+                FROM filtre
+            )
+            SELECT start_date, heure_passage, retard_min FROM avec_rang WHERE rn = 1
+        """, params).fetchall()
     finally:
-        connexion.execute(SQL_DROP_JOUR_HEURE_FILTRE)
+        connexion.execute(SQL_DROP_CIRCULATIONS_ANNULEES)
+
+    if granularite == "jour":
+        ordre = list(range(7))
+        labels = [j[:3] for j in JOURS_ORDRE]
+        cle = lambda start_date, _: datetime.strptime(start_date, "%Y%m%d").weekday()
+    else:
+        ordre = list(range(24))
+        labels = [f"{h}h" for h in ordre]
+        cle = lambda _, heure: None if heure is None else datetime.fromtimestamp(heure, PARIS_TZ).hour
+    comptes = {}
+    for start_date, heure_passage, retard_min in lignes:
+        k = cle(start_date, heure_passage)
+        if k is None:
+            continue
+        c = comptes.setdefault(k, [0, 0])
+        c[0] += 1
+        c[1] += retard_min > SEUIL_RETARD_MOYEN
+    n = [comptes.get(k, [0, 0])[0] for k in ordre]
+    stats = pd.DataFrame({
+        "pct": [100 * comptes[k][1] / comptes[k][0] if k in comptes else float("nan") for k in ordre],
+        "n": n, "n_circulations": n,
+    })
+    return stats, labels
+
+
+def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
+    """Écran 'Tendances' mobile — gare seule, par heure ou par jour, mesuré
+    comme l'onglet Bilan (voir _stats_passages_gare_sql) et coloré avec ses
+    seuils (_niveau_bilan, 5/10 %) : mêmes couleurs, même sens sur mobile et
+    desktop. Les barres sont consommées directement par Jinja/CSS (pas de
+    Plotly côté mobile, plus léger)."""
+    granularite = request.query_params.get("granularite") or "heure"
+    stats, labels = _stats_passages_gare_sql(connexion, gare, granularite)
 
     barres_pct = _construire_barre(stats, "pct", labels, " %", avec_moyenne=False)
     # hauteur_pct (0-100, relative au max de la série, pas à une échelle
-    # 0-100% absolue) + classe_couleur (mêmes seuils que le mockup validé
-    # par l'utilisateur, 8/15 % — pas de seuil équivalent déjà défini
-    # ailleurs dans l'appli : SEUIL_RETARD_FORT/MOYEN portent sur un retard
-    # en minutes par relevé, pas sur une proportion de circulations) :
-    # calculés ici plutôt qu'en Jinja, pour garder le template simple/muet.
-    valeurs = [b["valeur"] for b in barres_pct["barres"] if b["valeur"] is not None]
+    # 0-100% absolue) + classe_couleur (seuils du Bilan, _niveau_bilan sur le
+    # pourcentage arrondi à l'entier comme la frise) : calculés ici plutôt
+    # qu'en Jinja, pour garder le template simple/muet.
+    # Max sur les seules barres fiables : la nuit, 1 ou 2 passages en retard
+    # donnent 100 % (barre hachurée « peu fiable ») et écrasaient toute
+    # l'échelle — plafonnées à la hauteur du graphique ci-dessous.
+    valeurs = [b["valeur"] for b in barres_pct["barres"] if b["valeur"] is not None and b["fiable"]]
     valeur_max = max(valeurs) if valeurs else 0
     # Exposé pour l'axe Y du template (repères 0/moitié/max, voir
     # mobile.css .mobile-axe-y) — même valeur que celle utilisée juste en
@@ -2877,13 +2931,9 @@ def calculer_contexte_tendances_mobile(connexion, request: Request, gare: str):
             b["hauteur_pct"] = 0
             b["classe_couleur"] = ""
         else:
-            b["hauteur_pct"] = round(100 * b["valeur"] / valeur_max) if valeur_max else 0
-            if b["valeur"] >= 15:
-                b["classe_couleur"] = "rouge"
-            elif b["valeur"] >= 8:
-                b["classe_couleur"] = "orange"
-            else:
-                b["classe_couleur"] = "verte"
+            b["hauteur_pct"] = min(100, round(100 * b["valeur"] / valeur_max)) if valeur_max else 0
+            niveau = _niveau_bilan(round(b["valeur"]))
+            b["classe_couleur"] = "verte" if niveau == "vert" else niveau  # classes mobile.css
     meilleur, pire = _meilleur_et_pire_creneau(stats, labels, granularite)
     return {
         "granularite": granularite,

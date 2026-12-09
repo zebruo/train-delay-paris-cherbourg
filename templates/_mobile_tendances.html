@@ -8,7 +8,7 @@
             {% endfor %}
         </select>
     </label>
-    <p class="mobile-info mobile-info-espace-avant">Calculé sur tout l'historique collecté.</p>
+    <p class="mobile-info mobile-info-espace-avant">Part des passages avec plus de 5 min de retard, sur tout l'historique collecté{% if granularite == "heure" %} — heure de passage du train en gare{% endif %}.</p>
 </div>
 
 <div class="mobile-toggle">
@@ -26,14 +26,14 @@
     <div class="mobile-callout mobile-callout-bon">
         <div class="mobile-callout-label">Meilleur créneau</div>
         <div class="mobile-callout-val">{{ meilleur_creneau.label }}</div>
-        <div class="mobile-callout-detail">~{{ meilleur_creneau.pct|round }} % de trains en retard</div>
+        <div class="mobile-callout-detail">~{{ meilleur_creneau.pct|round|int }} % de retards de plus de 5 min</div>
     </div>
     {% endif %}
     {% if pire_creneau %}
     <div class="mobile-callout mobile-callout-mauvais">
         <div class="mobile-callout-label">Créneau le plus perturbé</div>
         <div class="mobile-callout-val">{{ pire_creneau.label }}</div>
-        <div class="mobile-callout-detail">~{{ pire_creneau.pct|round }} % de trains en retard</div>
+        <div class="mobile-callout-detail">~{{ pire_creneau.pct|round|int }} % de retards de plus de 5 min</div>
     </div>
     {% endif %}
 </div>
@@ -54,7 +54,7 @@
                 <div class="mobile-repere" style="top: 100%;"></div>
                 <div class="mobile-barres-avec-axe">
                     {% for b in barres_pct.barres %}
-                        <div class="mobile-barre-conteneur" title="{{ b.label }} : {% if b.valeur is not none %}{{ b.valeur }}{{ barres_pct.unite }}{% else %}aucun relevé{% endif %}{% if not b.fiable %} — donnée peu fiable{% endif %}">
+                        <div class="mobile-barre-conteneur" title="{{ b.label }} : {% if b.valeur is not none %}{{ b.valeur }}{{ barres_pct.unite }}{% else %}aucun passage{% endif %}{% if not b.fiable %} — donnée peu fiable{% endif %}">
                             <div class="mobile-barre {% if not b.fiable %}mobile-barre-peu-fiable{% else %}mobile-barre-{{ b.classe_couleur }}{% endif %}"
                                  style="height: {{ b.hauteur_pct }}%;"></div>
                         </div>
