@@ -32,6 +32,7 @@ calendar_cache.json
 verification_gtfs_etat.json
 verification_gtfs.log
 meteofrance_etat.json
+causes_annulation_etat.json
 
 # Anciennes sauvegardes/tri, redondants avec git
 backups_code/

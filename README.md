@@ -18,7 +18,7 @@ contrairement à la VPS (serveur public).
 - **VPS** — collecte en continu et héberge l'appli web en production. Cron :
   - `collect_realtime.py` (toutes les 5 min) : interroge le flux GTFS-RT SNCF, enrichit chaque relevé avec la météo réelle de la gare (Météo-France, réseau RADOME/ETENDU — repli automatique sur Open-Meteo en cas d'échec/absence de clé) et écrit dans `observations.db` (SQLite, écritures atomiques, colonnes typées). Détecte aussi les annulations/arrêts supprimés (`perturbations.py`, écrit `perturbations_detectees.csv`) — pour chaque annulation réellement nouvelle, récupère sa cause via l'API SNCF (Navitia, `navitia.py`, voir `SNCF_API_TOKEN` plus bas).
   - `collect_alertes.py` (toutes les heures) : perturbations/travaux signalés, écrit `alertes.csv`.
-  - `verifier_gtfs.py` (03:15) : compare le référentiel local aux horaires théoriques publiés par la SNCF, détecte quand `reference_paris_cherbourg.csv` devient obsolète.
+  - `verifier_gtfs.py` (03:15) : compare le référentiel local aux horaires théoriques publiés par la SNCF, détecte quand `reference_paris_cherbourg.csv` devient obsolète. Envoie aussi un SMS (une fois par épisode) quand les 5 dernières annulations sont sans cause : source Navitia ou format des alertes SNCF probablement changé.
   - `rafraichir_caches_historique.py` (toutes les ~15 min) : précalcule les résultats les plus coûteux, chacun dans une table dédiée d'`observations.db`, pour éviter de rescanner toute la base à chaque requête :
     - les onglets Graphique (« tout l'historique ») et Par jour/heure, pour la combinaison de filtres par défaut ;
     - les Rapports hebdomadaire et mensuel ;

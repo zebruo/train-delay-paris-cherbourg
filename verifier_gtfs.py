@@ -63,7 +63,7 @@ import subprocess
 import urllib.parse
 import urllib.request
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from build_reference import GARES_LIGNE, GTFS_URL
 from config import CHEMIN_DISTANT_VPS
@@ -74,6 +74,14 @@ ETAT_FILE = "verification_gtfs_etat.json"
 # Nombre de jours consécutifs avec "Nouveaux" > 0 avant l'alerte SMS (voir
 # envoyer_sms_free_mobile) — demande explicite de l'utilisateur, 2026-08-21.
 SEUIL_JOURS_ALERTE_SMS = 3
+# Surveillance des causes d'annulation (voir verifier_causes_annulation).
+# 5 de suite : avant la panne du 25/11/2026, deux épisodes seulement avaient
+# dépassé 2 annulations sans cause d'affilée (17 et 41), la panne en a fait 18.
+ETAT_CAUSES_FILE = "causes_annulation_etat.json"
+SEUIL_ANNULATIONS_SANS_CAUSE = 5
+# Une annulation trop récente n'est pas comptée : l'alerte SNCF qui porte sa
+# cause n'est relevée qu'une fois par heure (collect_alertes.py).
+DELAI_ARRIVEE_ALERTE_H = 6
 REFERENCE_FILE = "reference_paris_cherbourg.csv"
 LOG_FILE = "verification_gtfs.log"
 
@@ -338,6 +346,46 @@ def envoyer_sms_free_mobile(message):
         print(f"Alerte SMS : échec d'envoi ({e}).")
 
 
+def verifier_causes_annulation(maintenant=None):
+    """SMS unique par épisode quand les dernières annulations sont toutes sans
+    cause : la source a probablement changé (Navitia muette depuis le
+    25/11/2026, constaté seulement le 10/12 ; même risque si la SNCF change le
+    titre de ses alertes, voir perturbations._causes_depuis_alertes). Réarmé
+    dès que l'annulation la plus récente a de nouveau une cause. Messages sans
+    préfixe "[horodatage]", voir envoyer_sms_free_mobile."""
+    try:
+        from perturbations import charger_evenements
+
+        maintenant = maintenant or datetime.now(timezone.utc)
+        limite = (maintenant - timedelta(hours=DELAI_ARRIVEE_ALERTE_H)).isoformat()
+        evenements = charger_evenements()
+        annulations = evenements[
+            (evenements["type"] == "trajet_annule") & (evenements["poll_time"] <= limite)
+        ].drop_duplicates(["trip_id", "start_date"]).sort_values("poll_time")
+        if annulations.empty:
+            return
+        sans_cause = 0
+        for cause in reversed(annulations["cause"].tolist()):
+            if cause:
+                break
+            sans_cause += 1
+
+        envoyee = charger_json(ETAT_CAUSES_FILE).get("alerte_sms_envoyee", False)
+        if sans_cause == 0:
+            envoyee = False
+        elif sans_cause >= SEUIL_ANNULATIONS_SANS_CAUSE and not envoyee:
+            envoyer_sms_free_mobile(
+                f"Causes d'annulation : les {sans_cause} dernières annulations sont sans cause "
+                f"— vérifier Navitia (api.sncf.com/v1) et le format des alertes SNCF "
+                f"(proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-service-alerts)."
+            )
+            envoyee = True
+        with open(ETAT_CAUSES_FILE, "w", encoding="utf-8") as f:
+            json.dump({"alerte_sms_envoyee": envoyee, "sans_cause": sans_cause}, f, indent=2)
+    except Exception as e:
+        print(f"Surveillance des causes d'annulation : échec ({e}).")
+
+
 def main():
     ancien_version = charger_json(META_FILE).get("feed_version", "inconnue")
 
@@ -447,3 +495,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Hors de main() : doit tourner même si le GTFS SNCF est injoignable.
+    verifier_causes_annulation()
