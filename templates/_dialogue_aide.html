@@ -510,7 +510,7 @@
         <p>Horaires théoriques (référence des trajets/arrêts) : {{ src.url_horaires }} (GTFS statique SNCF)</p>
         <p>Jours fériés : {{ src.url_feries }}</p>
         <p>Vacances scolaires (zone B) : {{ src.url_vacances }}</p>
-        <p>Cause d'une annulation (Perturbations) : {{ src.url_cause_annulation }} (API SNCF/Navitia, nécessite une clé API personnelle gratuite) — sans elle, l'annulation reste affichée mais sans cause précisée. Depuis fin novembre 2026, la SNCF ne publie plus la cause dans cette API : les annulations récentes s'affichent sans cause.</p>
+        <p>Cause d'une annulation (Perturbations) : {{ src.url_cause_annulation }} (API SNCF/Navitia, nécessite une clé API personnelle gratuite) — sans elle, l'annulation reste affichée mais sans cause précisée. Depuis fin novembre 2026, la SNCF ne publie plus la cause dans cette API : elle est désormais reprise, quand elle existe, du « Motif » des alertes SNCF qui annoncent la suppression du train.</p>
         <p>{{ src.phrase_cloture_sources }}</p>
 
         <form method="dialog">

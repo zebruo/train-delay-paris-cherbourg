@@ -131,7 +131,9 @@ Navitia) d'un trajet annulé, affichée dans "Perturbations" (mobile) ; sans
 lui, les annulations restent affichées mais sans cause. Depuis le 25/11/2026,
 la SNCF ne publie plus de texte de cause dans Navitia (nouvelle source
 `realtime.sncf.siri-et-xml-piv`, vérifié le 10/12/2026 sur 500 perturbations) :
-les annulations récentes restent donc sans cause même avec la clé ; le train
+la cause est alors reprise du "Motif" de l'alerte SNCF (`alertes.csv`) dont le
+titre annonce la suppression de ce train à cette date (complétée à la lecture
+par `perturbations.charger_evenements`, le CSV n'est pas réécrit) ; le train
 est cherché par `vehicle_journey.name` (le `headsign` contient désormais la
 destination). Compte développeur
 gratuit sur numerique.sncf.com/startup/api (150 000 requêtes/mois).

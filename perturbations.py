@@ -12,7 +12,9 @@ train + une date précise) — d'où un fichier dédié, PERTURBATIONS_FILE,
 plutôt que de les mélanger dans alertes.csv.
 """
 import csv
+import html
 import os
+import re
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -136,9 +138,53 @@ def enregistrer_evenements(evenements, fichier=PERTURBATIONS_FILE):
     return len(nouveaux)
 
 
-def charger_evenements(fichier=PERTURBATIONS_FILE):
+# Motif d'une alerte SNCF : « … Motif: Panne d'une installation en gare.
+# Restez informés sur le site NOMAD TRAIN… » — on garde la phrase après
+# « Motif », sans la formule fixe qui suit.
+_MOTIF_ALERTE = re.compile(r"Motif\s*:\s*(.+?)\s*(?:\.\s*)?(?:Restez informés|$)", re.IGNORECASE | re.DOTALL)
+
+
+def _texte_brut(valeur):
+    """Texte d'une alerte sans balises HTML ni espaces multiples."""
+    texte = html.unescape(re.sub(r"<[^>]+>", " ", str(valeur or "")))
+    return re.sub(r"\s+", " ", texte).strip()
+
+
+# Titre d'une alerte de suppression : « 3303 du 10/12 SUPPRIME ».
+_TITRE_SUPPRESSION = re.compile(r"^\s*(\d{3,6}) du (\d{2}/\d{2})\b.*SUPPRIM", re.IGNORECASE)
+
+
+def _causes_depuis_alertes(alertes):
+    """{(numéro, "JJ/MM"): motif} tiré des alertes SNCF (alertes.csv) qui
+    annoncent la suppression d'un train précis — titre « 3303 du 10/12
+    SUPPRIME », description « … Motif : Incident lors de la préparation du
+    train. Restez informés… ». Seul endroit où la SNCF publie encore la
+    cause depuis la bascule NeTEx/SIRI du 2026-11-25 (Navitia ne la donne
+    plus, voir navitia.py). Seul le TITRE désigne le train supprimé : la
+    description cite aussi le train de report (« Report train n°850018 »),
+    qui n'est pas annulé — vérifié le 2026-12-10. L'alerte la plus récente
+    l'emporte."""
+    causes = {}
+    if alertes.empty:
+        return causes
+    for _, alerte in alertes.sort_values("poll_time").iterrows():
+        titre = _TITRE_SUPPRESSION.match(_texte_brut(alerte.get("texte", "")))
+        motif = _MOTIF_ALERTE.search(_texte_brut(alerte.get("description", "")))
+        if titre and motif:
+            causes[(titre.group(1), titre.group(2))] = motif.group(1).strip(" .")
+    return causes
+
+
+def charger_evenements(fichier=PERTURBATIONS_FILE, fichier_alertes=LOCAL_ALERTES):
     """Charge perturbations_detectees.csv pour l'affichage — même logique
-    tolérante aux fichiers absents/corrompus que charger_alertes()."""
+    tolérante aux fichiers absents/corrompus que charger_alertes().
+
+    Cause d'une annulation : celle de Navitia, enregistrée à la détection
+    (navitia.py) ; si elle est vide, celle de l'alerte SNCF qui annonce ce
+    train à cette date (_causes_depuis_alertes). Complétée à la lecture
+    seulement — le fichier n'est pas réécrit (collect_realtime.py et
+    collect_alertes.py tournent tous deux à l'heure pile). Si la SNCF
+    republie un jour la cause dans Navitia, elle reprend la main seule."""
     try:
         evenements = pd.read_csv(fichier)
     except (FileNotFoundError, pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError):
@@ -150,4 +196,13 @@ def charger_evenements(fichier=PERTURBATIONS_FILE):
     if "cause" not in evenements.columns:
         evenements["cause"] = ""
     evenements["cause"] = evenements["cause"].fillna("")
+    vides = (evenements["type"] == "trajet_annule") & (evenements["cause"] == "")
+    if vides.any():
+        causes = _causes_depuis_alertes(charger_alertes(fichier_alertes))
+        if causes:
+            def cause_alerte(ligne):
+                date = str(ligne["start_date"])
+                cle = (format_numero_train(ligne["train"]), f"{date[6:8]}/{date[4:6]}")
+                return causes.get(cle, "")
+            evenements.loc[vides, "cause"] = evenements[vides].apply(cause_alerte, axis=1)
     return evenements
