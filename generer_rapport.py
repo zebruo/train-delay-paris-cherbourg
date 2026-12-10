@@ -1261,7 +1261,7 @@ def generer(nom_periode, maintenant=None):
     ax_pied.text(
         0.5, 0.75,
         "Sources : proxy.transport.data.gouv.fr (retards et alertes GTFS-RT SNCF) · "
-        "api.open-meteo.com (météo)",
+        "public-api.meteofrance.fr (météo, repli api.open-meteo.com)",
         fontsize=6.5, color="#999", va="center", ha="center",
     )
     ax_pied.text(
