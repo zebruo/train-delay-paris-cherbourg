@@ -21,6 +21,7 @@ import os
 import re
 import sqlite3
 import textwrap
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -350,6 +351,12 @@ def _charger_observations_incremental(cache, fenetre_jours=None, calculer_stats=
 # rend cette fenêtre sûre pour tout le reste.
 _cache_observations = {"dernier_poll": None, "df": None, "debut_collecte": None, "total_lignes": None}
 FENETRE_CACHE_JOURS = 7
+# Un seul chargement à la fois. Les routes tournent dans des threads
+# parallèles : sans verrou, chaque requête arrivant sur un cache vide
+# chargeait sa propre copie des 7 jours (mesuré le 2026-12-10 : 0,6 Go pour
+# 1 requête, 2,1 Go pour 4 simultanées, VPS à 3,8 Go sans swap). Les
+# requêtes en attente trouvent ensuite le cache à jour.
+_verrou_observations = threading.Lock()
 
 
 def charger_observations():
@@ -367,7 +374,8 @@ def charger_observations():
     depuis que df lui-même ne couvre plus tout l'historique — resume_collecte
     (plus bas) affichait auparavant df["poll_time"].iloc[0]/len(df)
     directement, correct tant que df représentait tout l'historique."""
-    erreur = _charger_observations_incremental(_cache_observations, FENETRE_CACHE_JOURS, calculer_stats=True)
+    with _verrou_observations:
+        erreur = _charger_observations_incremental(_cache_observations, FENETRE_CACHE_JOURS, calculer_stats=True)
     if erreur:
         return None, erreur, None, None
     # Copie : les appelants filtrent/dérivent à partir de ce df (filtrer_df,
