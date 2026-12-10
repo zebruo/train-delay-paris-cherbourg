@@ -128,7 +128,12 @@ portail-api.meteofrance.fr, souscrire à l'API "Données d'observation" puis
 générer un token de type "API Key". `SNCF_API_TOKEN` dans `config.py` est
 optionnel — uniquement sur la VPS, pour récupérer la cause SNCF (API
 Navitia) d'un trajet annulé, affichée dans "Perturbations" (mobile) ; sans
-lui, les annulations restent affichées mais sans cause. Compte développeur
+lui, les annulations restent affichées mais sans cause. Depuis le 25/11/2026,
+la SNCF ne publie plus de texte de cause dans Navitia (nouvelle source
+`realtime.sncf.siri-et-xml-piv`, vérifié le 10/12/2026 sur 500 perturbations) :
+les annulations récentes restent donc sans cause même avec la clé ; le train
+est cherché par `vehicle_journey.name` (le `headsign` contient désormais la
+destination). Compte développeur
 gratuit sur numerique.sncf.com/startup/api (150 000 requêtes/mois).
 
 ### Référentiel initial

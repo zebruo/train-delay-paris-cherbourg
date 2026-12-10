@@ -4,8 +4,17 @@ détectée (voir perturbations.enregistrer_evenements), jamais un sondage
 régulier : cette API n'expose pas d'endpoint fiable "toutes les perturbations
 en cours sur cette ligne" (essayé /lines/{id}/disruptions -> 404 et
 /disruptions?filter=stop_area.id=... -> 400 bad_filter, vérifié en direct le
-2026-09-22) ; seule la requête par train (vehicle_journeys?headsign=...)
-fonctionne de façon fiable.
+2026-09-22) ; seule la requête par train (vehicle_journeys, filtre sur le
+numéro) fonctionne de façon fiable.
+
+Depuis le 2026-11-25, la SNCF a changé son modèle Navitia (identifiants
+SNC:FR:ServiceJourney…) : `headsign` contient la DESTINATION (« Caen ») et
+le numéro du train est dans `name` — d'où le filtre vehicle_journey.name
+(l'ancien headsign=<numéro> renvoyait 404 à chaque appel). Vérifié le
+2026-12-10 : la nouvelle source (contributeur realtime.sncf.siri-et-xml-piv)
+ne publie plus AUCUN texte de cause (0 sur 500 perturbations du réseau) ;
+la fonction renvoie donc "" en pratique, et retrouverait la cause seule si
+la SNCF la republie.
 """
 import base64
 import json
@@ -35,7 +44,7 @@ def recuperer_cause_annulation(numero_train, start_date):
         return ""
 
     params = {
-        "headsign": numero_train,
+        "filter": f'vehicle_journey.name="{numero_train}"',
         "since": f"{start_date}T000000",
         "until": f"{start_date}T235900",
     }
@@ -61,7 +70,7 @@ def recuperer_cause_annulation(numero_train, start_date):
 
     # severity.effect = "NO_SERVICE" pour une annulation complète, confirmé
     # en direct le 2026-09-22 (train 852334, 22/09) — pas de filtre dessus :
-    # le headsign+since/until de la requête ciblent déjà précisément CE train
+    # le filtre name+since/until de la requête ciblent déjà précisément CE train
     # à CETTE date. À revoir si ça produit un faux positif un jour (plusieurs
     # perturbations différentes le même jour pour le même train).
     #
